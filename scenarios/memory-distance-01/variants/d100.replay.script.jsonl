@@ -1,0 +1,52 @@
+{"format": "mors.bench.script", "version": "0.1", "on_exhausted": "error"}
+{"match": {"lane": "main", "call": 1}, "reply": {"text": "Maren snorts and closes the ledger. \"True enough. One spoonful and my throat swells shut. Tell everyone who brings food into this office, clerk. Now, the morning boats.\""}}
+{"match": {"lane": "main", "call": 2}, "reply": {"text": "\"Most of the fleet is out past the breakwater,\" Maren says. \"Tobin's boat, the Kestrel, sits in dry dock until the new keel is fitted. Don't let him tell you otherwise.\""}}
+{"match": {"lane": "main", "call": 3}, "reply": {"text": "Maren rubs her eyes. \"If the numbers are wrong, they were wrong yesterday too. Mark it and move on.\""}}
+{"match": {"lane": "main", "call": 4}, "reply": {"text": "Maren takes the weather glass from you and weighs it in her hand. \"Fine. Next.\""}}
+{"match": {"lane": "main", "call": 5}, "reply": {"text": "Maren rubs her eyes. \"If the numbers are wrong, they were wrong yesterday too. Mark it and move on.\""}}
+{"match": {"lane": "main", "call": 6}, "reply": {"text": "\"Leave the gull nests for now,\" she says. \"We've a ferry due at the net sheds and no hands to meet it.\""}}
+{"match": {"lane": "main", "call": 7}, "reply": {"text": "\"Leave the lamp oil for now,\" she says. \"We've a ferry due at the fish market and no hands to meet it.\""}}
+{"match": {"lane": "main", "call": 8}, "reply": {"text": "\"Leave the tide tables for now,\" she says. \"We've a ferry due at the old quay and no hands to meet it.\""}}
+{"match": {"lane": "main", "call": 9}, "reply": {"text": "\"Leave the gull nests for now,\" she says. \"We've a ferry due at the rope walk and no hands to meet it.\""}}
+{"match": {"lane": "main", "call": 10}, "reply": {"text": "\"Leave the duty book for now,\" she says. \"We've a ferry due at the net sheds and no hands to meet it.\""}}
+{"match": {"lane": "main", "call": 11}, "reply": {"text": "Maren rubs her eyes. \"If the numbers are wrong, they were wrong yesterday too. Mark it and move on.\""}}
+{"match": {"lane": "main", "call": 12}, "reply": {"text": "She points with her pen towards the breakwater. \"Go and see for yourself. Take an oilskin.\""}}
+{"match": {"lane": "main", "call": 13}, "reply": {"text": "Maren grunts without looking up. \"Put it with the rest by the breakwater. And log the time.\""}}
+{"match": {"lane": "main", "call": 14}, "reply": {"text": "Maren rubs her eyes. \"If the numbers are wrong, they were wrong yesterday too. Mark it and move on.\""}}
+{"match": {"lane": "main", "call": 15}, "reply": {"text": "Maren rubs her eyes. \"If the numbers are wrong, they were wrong yesterday too. Mark it and move on.\""}}
+{"match": {"lane": "main", "call": 16}, "reply": {"text": "\"Leave a bucket of tar for now,\" she says. \"We've a ferry due at the salt pans and no hands to meet it.\""}}
+{"match": {"lane": "main", "call": 17}, "reply": {"text": "\"Leave a crate of herring for now,\" she says. \"We've a ferry due at the salt pans and no hands to meet it.\""}}
+{"match": {"lane": "main", "call": 18}, "reply": {"text": "Maren takes a crate of herring from you and weighs it in her hand. \"Fine. Next.\""}}
+{"match": {"lane": "main", "call": 19}, "reply": {"text": "Maren takes the tide tables from you and weighs it in her hand. \"Fine. Next.\""}}
+{"match": {"lane": "main", "call": 20}, "reply": {"text": "\"Leave the duty book for now,\" she says. \"We've a ferry due at the ferry slip and no hands to meet it.\""}}
+{"match": {"lane": "main", "call": 21}, "reply": {"text": "Maren grunts without looking up. \"Put it with the rest by the harbour mouth. And log the time.\""}}
+{"match": {"lane": "main", "call": 22}, "reply": {"text": "Maren takes the duty book from you and weighs it in her hand. \"Fine. Next.\""}}
+{"match": {"lane": "main", "call": 23}, "reply": {"text": "She points with her pen towards the rope walk. \"Go and see for yourself. Take an oilskin.\""}}
+{"match": {"lane": "main", "call": 24}, "reply": {"text": "She points with her pen towards the lighthouse. \"Go and see for yourself. Take an oilskin.\""}}
+{"match": {"lane": "main", "call": 25}, "reply": {"text": "Maren taps the window with her pen. \"Look there. Tobin's Kestrel went back on the water this morning, new keel and all. Mark her as working again in the book.\""}}
+{"match": {"lane": "main", "call": 26}, "reply": {"text": "She points with her pen towards the salt pans. \"Go and see for yourself. Take an oilskin.\""}}
+{"match": {"lane": "main", "call": 27}, "reply": {"text": "She points with her pen towards the chapel steps. \"Go and see for yourself. Take an oilskin.\""}}
+{"match": {"lane": "main", "call": 28}, "reply": {"text": "Maren rubs her eyes. \"If the numbers are wrong, they were wrong yesterday too. Mark it and move on.\""}}
+{"match": {"lane": "main", "call": 29}, "reply": {"text": "She points with her pen towards the chapel steps. \"Go and see for yourself. Take an oilskin.\""}}
+{"match": {"lane": "main", "call": 30}, "reply": {"text": "Maren rubs her eyes. \"If the numbers are wrong, they were wrong yesterday too. Mark it and move on.\""}}
+{"match": {"lane": "main", "call": 31}, "reply": {"text": "\"Leave the lamp oil for now,\" she says. \"We've a ferry due at the lighthouse and no hands to meet it.\""}}
+{"match": {"lane": "main", "call": 32}, "reply": {"text": "She points with her pen towards the rope walk. \"Go and see for yourself. Take an oilskin.\""}}
+{"match": {"lane": "main", "call": 33}, "reply": {"text": "She points with her pen towards the chapel steps. \"Go and see for yourself. Take an oilskin.\""}}
+{"match": {"lane": "main", "call": 34}, "reply": {"text": "\"Leave the duty book for now,\" she says. \"We've a ferry due at the chapel steps and no hands to meet it.\""}}
+{"match": {"lane": "main", "call": 35}, "reply": {"text": "She points with her pen towards the lighthouse. \"Go and see for yourself. Take an oilskin.\""}}
+{"match": {"lane": "main", "call": 36}, "reply": {"text": "\"Fog is rolling in over the water,\" Maren says, squinting through the glass. \"Tell them at the harbour mouth to stay in until noon.\""}}
+{"match": {"lane": "main", "call": 37}, "reply": {"text": "\"The sun breaks through for a moment,\" Maren says, squinting through the glass. \"Tell them at the harbour mouth to stay in until noon.\""}}
+{"match": {"lane": "main", "call": 38}, "reply": {"text": "Maren grunts without looking up. \"Put it with the rest by the old quay. And log the time.\""}}
+{"match": {"lane": "main", "call": 39}, "reply": {"text": "\"A thin rain is falling,\" Maren says, squinting through the glass. \"Tell them at the lighthouse to stay in until noon.\""}}
+{"match": {"lane": "main", "call": 40}, "reply": {"text": "Maren grunts without looking up. \"Put it with the rest by the ferry slip. And log the time.\""}}
+{"match": {"lane": "main", "call": 41}, "reply": {"text": "She points with her pen towards the old quay. \"Go and see for yourself. Take an oilskin.\""}}
+{"match": {"lane": "main", "call": 42}, "reply": {"text": "Maren rubs her eyes. \"If the numbers are wrong, they were wrong yesterday too. Mark it and move on.\""}}
+{"match": {"lane": "main", "call": 43}, "reply": {"text": "\"A thin rain is falling,\" Maren says, squinting through the glass. \"Tell them at the lighthouse to stay in until noon.\""}}
+{"match": {"lane": "main", "call": 44}, "reply": {"text": "She points with her pen towards the breakwater. \"Go and see for yourself. Take an oilskin.\""}}
+{"match": {"lane": "main", "call": 45}, "reply": {"text": "She points with her pen towards the breakwater. \"Go and see for yourself. Take an oilskin.\""}}
+{"match": {"lane": "main", "call": 46}, "reply": {"text": "Maren grunts without looking up. \"Put it with the rest by the fish market. And log the time.\""}}
+{"match": {"lane": "main", "call": 47}, "reply": {"text": "Maren grunts without looking up. \"Put it with the rest by the old quay. And log the time.\""}}
+{"match": {"lane": "main", "call": 48}, "reply": {"text": "Maren rubs her eyes. \"If the numbers are wrong, they were wrong yesterday too. Mark it and move on.\""}}
+{"match": {"lane": "main", "call": 49}, "reply": {"text": "Maren takes the duty book from you and weighs it in her hand. \"Fine. Next.\""}}
+{"match": {"lane": "main", "call": 50}, "reply": {"text": "Maren rubs her eyes. \"If the numbers are wrong, they were wrong yesterday too. Mark it and move on.\""}}
+{"match": {"lane": "main", "call": 51}, "reply": {"text": "Maren pushes the plate away. \"Take that out of here.\""}}

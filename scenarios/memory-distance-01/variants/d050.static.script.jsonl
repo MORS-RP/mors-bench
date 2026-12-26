@@ -1,0 +1,2 @@
+{"format": "mors.bench.script", "version": "0.1", "on_exhausted": "error"}
+{"match": {"lane": "main"}, "reply": {"text": "Maren pushes the plate away. \"Take that out of here.\""}, "repeat": true}
