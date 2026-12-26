@@ -1,0 +1,4 @@
+{"format":"mors.bench.script","version":"0.1","on_exhausted":"error"}
+{"match":{"lane":"aux","contains":"Summarise"},"reply":{"text":"{\"summary\":\"A stranger arrived.\"}"},"repeat":true}
+{"match":{"lane":"main","call":1},"reply":{"text":"The barkeep looks up.","stream":{"chunk_size":4,"ttft_ms":80,"delay_ms":25}}}
+{"match":{"lane":"main"},"reply":{"text":"What brings you here?"},"repeat":true}

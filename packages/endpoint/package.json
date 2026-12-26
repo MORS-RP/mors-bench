@@ -1,0 +1,28 @@
+{
+  "name": "@mors-rp/bench-endpoint",
+  "version": "0.1.0",
+  "description": "Local model endpoint for recording frontend requests and replaying scripted replies",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=22" },
+  "bin": { "mors-bench-endpoint": "dist/cli.js" },
+  "exports": {
+    ".": { "types": "./dist/server.d.ts", "default": "./dist/server.js" },
+    "./schemas/*": "./schemas/*"
+  },
+  "files": ["dist", "schemas", "examples", "LICENSE", "NOTES.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@huggingface/tokenizers": "^0.3.0",
+    "ajv": "^8.20.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MORS-RP/mors-bench.git",
+    "directory": "packages/endpoint"
+  },
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" }
+}

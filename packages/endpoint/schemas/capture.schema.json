@@ -1,0 +1,67 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:mors:bench:capture:0.1",
+  "title": "One completed mors.bench.capture JSONL record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "seq", "session", "lane", "method", "route", "api", "started_at", "finished_at", "request", "size", "response", "status"],
+  "properties": {
+    "format": { "const": "mors.bench.capture" },
+    "version": { "const": "0.1" },
+    "seq": { "type": "integer", "minimum": 1, "description": "Receipt order across sessions in a single file." },
+    "call": { "type": "integer", "minimum": 1, "description": "Generation number within the session and lane." },
+    "session": { "type": "string" },
+    "lane": { "type": "string" },
+    "method": { "type": "string" },
+    "route": { "type": "string", "description": "Original pathname, excluding the query." },
+    "api": { "enum": ["openai.chat", "openai.completions", "anthropic.messages", "llamacpp.completion", "kobold.generate", "openai.models", "kobold.model", "kobold.version", "kobold.extra.version", "kobold.tokencount", "unknown"] },
+    "started_at": { "$ref": "#/definitions/timestamp" },
+    "finished_at": { "$ref": "#/definitions/timestamp" },
+    "status": { "enum": ["scripted", "proxied", "echo", "unscripted", "error"] },
+    "request": {
+      "type": "object", "additionalProperties": false, "required": ["raw", "headers", "normalized"],
+      "properties": {
+        "raw": { "type": "string", "description": "UTF-8 body, including whitespace, with credential redactions." },
+        "headers": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "content-type": { "type": "string" }, "user-agent": { "type": "string" }, "anthropic-version": { "type": "string" }
+          }
+        },
+        "normalized": {
+          "type": "object", "additionalProperties": false, "required": ["params", "stream"],
+          "properties": {
+            "params": { "type": "object" }, "stream": { "type": "boolean" }, "prompt": {},
+            "messages": {
+              "type": "array", "items": {
+                "type": "object", "additionalProperties": false, "required": ["role", "content"],
+                "properties": { "role": { "type": "string" }, "content": {} }
+              }
+            }
+          }
+        }
+      }
+    },
+    "size": {
+      "type": "object", "additionalProperties": false, "required": ["characters", "estimated_tokens"],
+      "properties": {
+        "characters": { "$ref": "#/definitions/count" }, "estimated_tokens": { "$ref": "#/definitions/count" },
+        "tokens": { "$ref": "#/definitions/count" }, "tokenizer": { "type": "string" }
+      }
+    },
+    "response": {
+      "type": "object", "required": ["http_status"], "additionalProperties": false,
+      "properties": {
+        "http_status": { "type": "integer", "minimum": 100, "maximum": 599 },
+        "text": { "type": "string" }, "reasoning": { "type": "string" }, "finish": { "enum": ["stop", "length"] },
+        "rule": { "type": "integer", "minimum": 1 }, "usage": { "type": "object" },
+        "body": { "type": "object" }, "error": { "type": "string" },
+        "content_type": { "type": "string" }, "raw": { "type": "string" }
+      }
+    }
+  },
+  "definitions": {
+    "timestamp": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
+    "count": { "type": "integer", "minimum": 0 }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "mors-bench",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "test": "npm run build && node --test packages/endpoint/test/*.test.mjs",
+    "test:bun": "npm run build && bun test packages/endpoint/test",
+    "serve": "node packages/endpoint/dist/cli.js serve",
+    "inspect": "node packages/endpoint/dist/cli.js inspect",
+    "pack:endpoint": "mkdir -p artifacts && npm pack --workspace @mors-rp/bench-endpoint --pack-destination ./artifacts",
+    "test:package": "npm run pack:endpoint && node scripts/test-package.mjs"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
+    "@types/node": "^22.0.0",
+    "openai": "7.82.1",
+    "typescript": "~5.9.3"
+  }
+}

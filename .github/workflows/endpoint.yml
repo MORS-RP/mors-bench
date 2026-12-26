@@ -1,0 +1,79 @@
+name: Bench endpoint
+on:
+  pull_request:
+  push:
+    branches: ['**']
+    tags: ['endpoint-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Run the same suite on Bun
+        if: matrix.node == 24
+        run: npx --yes --package bun@1.5.0 bun test packages/endpoint/test
+      - run: npm run test:package
+      - name: Verify package and tag
+        if: matrix.node == 24 && startsWith(github.ref, 'refs/tags/endpoint-v')
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import { readFileSync } from 'node:fs'
+          const pkg = JSON.parse(readFileSync('packages/endpoint/package.json', 'utf8'))
+          assert.equal(pkg.name, '@mors-rp/bench-endpoint')
+          assert.equal(process.env.GITHUB_REF_NAME, 'endpoint-v' + pkg.version)
+          assert.equal(pkg.repository.url, 'git+https://github.com/' + process.env.GITHUB_REPOSITORY + '.git')
+          JS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: matrix.node == 24 && startsWith(github.ref, 'refs/tags/endpoint-v')
+        with:
+          name: npm-package
+          path: artifacts/mors-rp-bench-endpoint-*.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  stage:
+    needs: verify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/endpoint-v') && github.repository == 'MORS-RP/mors-bench' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm install --global npm@11.19.1 --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: npm-package
+          path: package
+      - name: Stage tested archive for maintainer approval
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          : "${NODE_AUTH_TOKEN:?Configure the stage-only NPM_TOKEN secret}"
+          archive="./package/mors-rp-bench-endpoint-${GITHUB_REF_NAME#endpoint-v}.tgz"
+          test -f "$archive"
+          npm stage publish --access public --provenance "$archive"
+          echo "Staged for maintainer approval on npm." >> "$GITHUB_STEP_SUMMARY"
