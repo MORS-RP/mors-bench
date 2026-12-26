@@ -2,6 +2,7 @@ import { appendFileSync, closeSync, createReadStream, openSync, readSync, statSy
 import { createInterface } from 'node:readline';
 import type { IncomingMessage } from 'node:http';
 import type { Api, Data, Normalized } from './normalize.js';
+import { credential, maskPayload, maskText, REDACTED, type Mask } from './privacy.js';
 
 export interface Capture {
   format: 'mors.bench.capture';
@@ -29,35 +30,14 @@ export function allowedHeaders(req: IncomingMessage) {
   return headers;
 }
 
-export function secrets(req: IncomingMessage, key?: string) {
-  const values = [key];
-  for (const [name, value] of Object.entries(req.headers)) {
-    if (typeof value !== 'string' || !/authorization|api[-_]?key|token|secret/i.test(name)) continue;
-    values.push(value, value.replace(/^(Bearer|Basic)\s+/i, ''));
-  }
-  return [...new Set(values.filter((v): v is string => !!v))].sort((a, b) => b.length - a.length);
-}
-
-const credential = /^(?:(?:proxy[-_])?authorization|(?:x[-_])?api[-_]?key|access[-_]?token|auth[-_]?token)$/i;
-const rawCredential =
-  /("(?:(?:proxy[-_])?authorization|(?:x[-_])?api[-_]?key|access[-_]?token|auth[-_]?token)"\s*:\s*)"(?:[^"\\]|\\.)*"/gi;
-
-// Filter once, at the single boundary used for both persistence and runner reads.
-function serialize(record: Capture, keys: string[]) {
-  const patterns = keys.map((key) => {
-    if (key.length >= 8) return key;
-    const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp('(?<![\\w-])' + escaped + '(?![\\w-])', 'g');
-  });
-  // A dummy key such as "bench" must never change the schema ID or a session counter.
+// The proxy has already sanitized its wire body before sending it to the client.
+function serialize(record: Capture, keys: Mask[]) {
   return JSON.stringify(record, function (name, value) {
     if (this === record && name !== 'route') return value;
-    if (this === record.response && name === 'finish') return value;
-    if (credential.test(name)) return '[REDACTED]';
-    if (typeof value !== 'string') return value;
-    let clean = value.replace(rawCredential, '$1"[REDACTED]"');
-    for (const pattern of patterns) clean = clean.replaceAll(pattern, '[REDACTED]');
-    return clean;
+    if (this === record.response && (name === 'finish' || name === 'raw')) return value;
+    if (this === record.request && name === 'raw') return maskPayload(value, keys);
+    if (credential.test(name)) return REDACTED;
+    return typeof value === 'string' ? maskText(value, keys) : value;
   });
 }
 
@@ -98,7 +78,7 @@ export async function openStore(path: string) {
   for await (const { record } of records(path)) seq = Math.max(seq, record.seq);
   return {
     next: () => ++seq,
-    save(record: Capture, keys: string[]) {
+    save(record: Capture, keys: Mask[]) {
       appendFileSync(path, (needsNewline ? '\n' : '') + serialize(record, keys) + '\n', { mode: 0o600 });
       needsNewline = false;
     },

@@ -12,7 +12,8 @@ import {
 } from './normalize.js';
 import { upstream } from './proxy.js';
 import { Session, type Script } from './script.js';
-import { allowedHeaders, openStore, records, secrets, type Capture } from './store.js';
+import { allowedHeaders, openStore, records, type Capture } from './store.js';
+import { secrets } from './privacy.js';
 import { loadTokenizer } from './tokenizer.js';
 import { discovery, prepare, sendStream, wire, write } from './wire.js';
 
@@ -113,11 +114,9 @@ export async function createBench(options: Options = {}) {
     const { signal } = controller;
     const url = new URL('http://bench' + (req.url || '/'));
     const method = req.method ?? 'GET';
-    // The local control plane can read scripts and change runs. Block cross-origin browser writes.
-    if (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) {
-      return json(res, 403, error('Cross-origin access disabled'));
-    }
-    if (url.pathname.startsWith('/_bench/')) {
+    const blocked = req.headers.origin !== undefined && req.headers.origin !== 'http://' + req.headers.host;
+    const isControl = url.pathname.startsWith('/_bench/');
+    if (isControl && !blocked) {
       await control(req, res, url, signal);
       if (res.headersSent || res.writableEnded) return;
     }
@@ -148,8 +147,15 @@ export async function createBench(options: Options = {}) {
     }
 
     async function run() {
-      const raw = (record.request.raw = await body(req));
+      if (blocked && isControl) {
+        // Keep only a record of the denial. A control body can contain a script or file path.
+        req.resume();
+        return fail(403, 'Cross-origin access disabled');
+      }
+      const raw = await body(req);
+      record.request.raw = raw;
       if (api === 'unknown') return fail(404, 'Unknown endpoint or method');
+      if (blocked) return fail(403, 'Cross-origin access disabled');
       let input;
       try {
         input = normalize(method === 'GET' ? {} : parse(raw), api, route);
@@ -174,7 +180,7 @@ export async function createBench(options: Options = {}) {
       const result = metadata ? undefined : session.next(record.lane, matchText(input));
       if (result) record.call = result.call;
       if (proxy) {
-        await proxy.forward(req, res, route, api, raw, record.response, signal);
+        await proxy.forward(req, res, route, api, raw, record.response, signal, keys);
         record.status = 'proxied';
         return;
       }
@@ -193,13 +199,24 @@ export async function createBench(options: Options = {}) {
       const answer = prepare(api, reply, record.size.tokens ?? record.size.estimated_tokens);
       const output = wire(api, input.params, answer, reply.stream?.chunk_size);
       record.status = mode === 'echo' ? 'echo' : 'scripted';
-      record.response = {
-        http_status: 200,
-        ...answer,
-        rule: mode === 'scripted' ? selected?.rule : undefined,
-      };
-      if (input.stream) await sendStream(res, output.stream(), reply.stream, signal);
-      else response = output.body;
+      record.response = { http_status: 200, rule: mode === 'scripted' ? selected?.rule : undefined };
+      if (input.stream) {
+        const sent = { text: '', reasoning: '' };
+        try {
+          await sendStream(res, output.stream(), reply.stream, signal, sent);
+        } catch (err) {
+          // A stream may stop before the first delta or during a thinking block.
+          Object.assign(record.response, {
+            text: sent.text,
+            reasoning: answer.reasoning === undefined ? undefined : sent.reasoning,
+            planned: answer,
+          });
+          throw err;
+        }
+      } else {
+        response = output.body;
+      }
+      Object.assign(record.response, answer);
     }
 
     try {

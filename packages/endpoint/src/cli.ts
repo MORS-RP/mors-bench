@@ -19,10 +19,15 @@ async function inspect(file: string) {
   let seq = -1,
     last = '',
     errors = 0,
+    upstreamErrors = 0,
     total = 0;
   for await (const { record } of records(file)) {
     total++;
     if (record.status === 'error' || record.status === 'unscripted') errors++;
+    if (record.status === 'proxied' && Number(record.response.http_status) >= 400) {
+      upstreamErrors++;
+      errors++;
+    }
     if (!record.call) continue;
     const lane = totals.get(record.lane) ?? { calls: 0, chars: 0, estimated: 0, tokens: 0 };
     lane.calls++;
@@ -35,10 +40,15 @@ async function inspect(file: string) {
       last = promptText(record.request.normalized);
     }
   }
-  console.log(`${total} records, ${errors} errors`);
+  const count = (n: number, label: string) => `${n} ${label}${n === 1 ? '' : 's'}`;
+  console.log(
+    `${count(total, 'record')}, ${count(errors, 'error')} (${count(upstreamErrors, 'upstream HTTP error')})`,
+  );
   for (const [name, lane] of totals) {
     const tokens = Number.isFinite(lane.tokens) ? `, ${lane.tokens} tokenizer tokens` : '';
-    console.log(`${name}  ${lane.calls} calls, ${lane.chars} characters, ~${lane.estimated} tokens${tokens}`);
+    console.log(
+      `${name}  ${count(lane.calls, 'call')}, ${count(lane.chars, 'character')}, ~${count(lane.estimated, 'token')}${tokens}`,
+    );
   }
   if (seq >= 0) console.log('Last prompt\n' + last.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, ''));
 }

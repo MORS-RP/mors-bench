@@ -55,12 +55,64 @@
         "http_status": { "type": "integer", "minimum": 100, "maximum": 599 },
         "text": { "type": "string" }, "reasoning": { "type": "string" }, "finish": { "enum": ["stop", "length"] },
         "rule": { "type": "integer", "minimum": 1 }, "usage": { "type": "object" },
+        "planned": {
+          "type": "object", "description": "Original reply when a scripted or echo stream was interrupted.",
+          "required": ["text", "finish", "usage"], "additionalProperties": false,
+          "properties": {
+            "text": { "type": "string" }, "reasoning": { "type": "string" },
+            "finish": { "enum": ["stop", "length"] }, "usage": { "type": "object" }
+          }
+        },
         "body": { "type": "object" }, "error": { "type": "string" },
         "content_type": { "type": "string" }, "raw": { "type": "string" }
       }
     }
   },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "error" } } },
+      "then": { "$ref": "#/definitions/failure" },
+      "else": {
+        "properties": { "api": { "not": { "const": "unknown" } } },
+        "if": { "$ref": "#/definitions/generation" },
+        "then": {
+          "required": ["call"],
+          "if": { "properties": { "api": { "enum": ["openai.chat", "anthropic.messages"] } } },
+          "then": { "properties": { "request": { "type": "object", "properties": {
+            "normalized": { "type": "object", "required": ["messages"], "not": { "required": ["prompt"] } }
+          } } } },
+          "else": { "properties": { "request": { "type": "object", "properties": {
+            "normalized": { "type": "object", "required": ["prompt"], "not": { "required": ["messages"] } }
+          } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "enum": ["scripted", "echo"] } } },
+      "then": {
+        "if": { "$ref": "#/definitions/generation" },
+        "then": {
+          "properties": { "response": { "type": "object", "required": ["text", "finish", "usage"] } },
+          "if": { "properties": { "status": { "const": "scripted" } } },
+          "then": { "properties": { "response": { "type": "object", "required": ["rule"] } } }
+        },
+        "else": { "properties": { "response": { "type": "object", "required": ["body"] } } }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "const": "proxied" } } },
+      "then": { "properties": { "response": { "type": "object", "required": ["raw", "content_type"] } } }
+    },
+    {
+      "if": { "properties": { "status": { "const": "unscripted" } } },
+      "then": { "allOf": [{ "$ref": "#/definitions/generation" }, { "$ref": "#/definitions/failure" }] }
+    }
+  ],
   "definitions": {
+    "generation": {
+      "type": "object", "properties": { "api": { "enum": ["openai.chat", "openai.completions", "anthropic.messages", "llamacpp.completion", "kobold.generate"] } }
+    },
+    "failure": { "type": "object", "properties": { "response": { "type": "object", "required": ["error"] } } },
     "timestamp": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
     "count": { "type": "integer", "minimum": 0 }
   }

@@ -40,7 +40,8 @@ export function prepare(api: Api, reply: Reply, inputCount: number) {
 }
 
 type Answer = ReturnType<typeof prepare>;
-type Frame = { data: Data | '[DONE]'; event?: string; token?: boolean };
+type Sent = { text: string; reasoning: string };
+type Frame = { data: Data | '[DONE]'; event?: string; delta?: { field: keyof Sent; part: string } };
 
 function* chunks(text: string, size: number) {
   let part = '',
@@ -84,11 +85,11 @@ function openai(chat: boolean, model: string, answer: Answer, size: number, incl
     if (chat) {
       yield { data: delta({ role: 'assistant', content: '' }) };
       for (const part of chunks(reasoning ?? '', size)) {
-        yield { data: delta({ reasoning_content: part }), token: true };
+        yield { data: delta({ reasoning_content: part }), delta: { field: 'reasoning', part } };
       }
     }
     for (const part of chunks(text, size)) {
-      yield { data: delta(chat ? { content: part } : part), token: true };
+      yield { data: delta(chat ? { content: part } : part), delta: { field: 'text', part } };
     }
     yield { data: delta(chat ? {} : '', true) };
     if (includeUsage) yield { data: { ...base, choices: [], usage } };
@@ -115,12 +116,11 @@ function anthropic(model: string, answer: Answer, size: number) {
     ...stop,
     usage,
   };
-  const event = (type: string, fields: Data = {}, token = false): Frame => ({
+  const event = (type: string, fields: Data = {}): Frame => ({
     event: type,
     data: { type, ...fields },
-    token,
   });
-  function* stream() {
+  function* stream(): Generator<Frame> {
     yield event('message_start', {
       message: {
         ...body,
@@ -142,7 +142,10 @@ function anthropic(model: string, answer: Answer, size: number) {
         const delta = thinking
           ? { type: 'thinking_delta', thinking: part }
           : { type: 'text_delta', text: part };
-        yield event('content_block_delta', { index, delta }, true);
+        yield {
+          ...event('content_block_delta', { index, delta }),
+          delta: { field: thinking ? 'reasoning' : 'text', part },
+        };
       }
       if (thinking) {
         yield event('content_block_delta', {
@@ -179,9 +182,10 @@ function completion(kobold: boolean, model: string, answer: Answer, size: number
   const body = kobold ? { results: [{ text }] } : end;
   function* stream(): Generator<Frame> {
     for (const part of chunks(text, size)) {
+      const delta = { field: 'text' as const, part };
       yield kobold
-        ? { event: 'message', data: { token: part }, token: true }
-        : { data: { index: 0, content: part, stop: false, tokens: [] }, token: true };
+        ? { event: 'message', data: { token: part }, delta }
+        : { data: { index: 0, content: part, stop: false, tokens: [] }, delta };
     }
     if (!kobold) yield { data: { ...end, content: '' } };
   }
@@ -217,6 +221,7 @@ export async function sendStream(
   frames: Iterable<Frame>,
   options: Reply['stream'],
   signal: AbortSignal,
+  sent: Sent,
 ) {
   res.writeHead(200, {
     'content-type': 'text/event-stream; charset=utf-8',
@@ -225,13 +230,14 @@ export async function sendStream(
   });
   res.flushHeaders();
   let first = true;
-  for (const { event, data, token } of frames) {
-    if (token) {
+  for (const { event, data, delta } of frames) {
+    if (delta) {
       const delay = first ? options?.ttft_ms : options?.delay_ms;
       if (delay) await sleep(delay, undefined, { signal });
       first = false;
     }
     const label = event ? 'event: ' + event + '\n' : '';
     await write(res, label + 'data: ' + (data === '[DONE]' ? data : JSON.stringify(data)) + '\n\n', signal);
+    if (delta) sent[delta.field] += delta.part;
   }
 }

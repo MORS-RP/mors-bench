@@ -1,6 +1,34 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Api, Data } from './normalize.js';
 import { write } from './wire.js';
+import { maskPayload, maskText, type Mask } from './privacy.js';
+
+// A transport chunk may end in the middle of a code point, JSON escape or key.
+// Buffer one SSE line at a time, retaining delimiters and event boundaries.
+async function* safeBody(response: Response, keys: Mask[]) {
+  if (!response.body) return;
+  if (!/^text\/event-stream\b/i.test(response.headers.get('content-type') ?? '')) {
+    yield maskPayload(await response.text(), keys);
+    return;
+  }
+  const cleanLine = (line: string) =>
+    line.startsWith('data:') ? 'data:' + maskPayload(line.slice(5), keys) : maskText(line, keys);
+  const decoder = new TextDecoder();
+  let pending = '';
+  for await (const bytes of response.body) {
+    const text = decoder.decode(bytes, { stream: true });
+    let start = 0;
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] !== '\n' && text[i] !== '\r') continue;
+      yield cleanLine(pending + text.slice(start, i)) + text[i];
+      pending = '';
+      start = i + 1;
+    }
+    pending += text.slice(start);
+  }
+  pending += decoder.decode();
+  if (pending) yield cleanLine(pending);
+}
 
 export function upstream(base: string, env: string) {
   const url = new URL(base);
@@ -20,6 +48,7 @@ export function upstream(base: string, env: string) {
       raw: string,
       capture: Data,
       signal: AbortSignal,
+      keys: Mask[],
     ) {
       const headers = new Headers({ 'content-type': req.headers['content-type'] ?? 'application/json' });
       if (api === 'anthropic.messages') {
@@ -37,22 +66,19 @@ export function upstream(base: string, env: string) {
         redirect: 'manual',
         signal,
       });
-      const type = response.headers.get('content-type') ?? 'application/octet-stream';
+      const type = maskText(response.headers.get('content-type') ?? 'application/octet-stream', keys);
       capture.http_status = response.status;
       capture.content_type = type;
       res.writeHead(response.status, { 'content-type': type, 'cache-control': 'no-store' });
       res.flushHeaders();
-      const decoder = new TextDecoder();
       let body = '';
       try {
-        if (response.body) {
-          for await (const chunk of response.body) {
-            body += decoder.decode(chunk, { stream: true });
-            await write(res, chunk, signal);
-          }
+        for await (const part of safeBody(response, keys)) {
+          await write(res, part, signal);
+          body += part;
         }
       } finally {
-        capture.raw = body + decoder.decode();
+        capture.raw = body;
       }
     },
   };

@@ -116,7 +116,7 @@ test('control plane accepts inline JSONL, arrays and paths, resets counters and 
     const cli = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
     const summary = execFileSync(process.execPath, [cli, 'inspect', out], { encoding: 'utf8' });
     assert.match(summary, /main +5 calls/);
-    assert.match(summary, /aux +1 calls/);
+    assert.match(summary, /aux +1 call,/);
     assert.match(summary, /Last prompt\nstart/);
   }));
 

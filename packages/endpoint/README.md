@@ -22,7 +22,7 @@ The defaults are `--host 127.0.0.1 --port 8642 --mode scripted --out captures.js
 | llama.cpp | `POST /completion` |
 | KoboldCpp | `POST /api/v1/generate`, `POST /api/extra/generate/stream`, `GET /api/v1/model` |
 
-Set `stream: true` for SSE. KoboldCpp selects streaming by URL. For SillyTavern, the server also handles `GET /api/v1/info/version`, `GET /api/extra/version` and `POST /api/extra/tokencount`. These probes and model lists do not advance the script. Unknown routes return JSON with HTTP 404 and enter the capture.
+Set `stream: true` for SSE. KoboldCpp selects streaming by URL. For SillyTavern, the server also handles `GET /api/v1/info/version`, `GET /api/extra/version` and `POST /api/extra/tokencount`. These probes and model lists do not advance the script. Unknown routes return JSON with HTTP 404 and enter the capture. A browser request with a different Origin cannot run a generation, reach a provider or change a session. The capture records the HTTP 403 denial without consuming a rule or advancing a lane.
 
 ## Scripts
 
@@ -46,7 +46,7 @@ The [script schema](schemas/script.schema.json) validates each line. The parser 
 
 ## Runner
 
-Start without a script to wait for a runner. Generation calls return `unscripted` until a script is loaded. Control requests themselves stay out of captures.
+Start without a script to wait for a runner. Generation calls return `unscripted` until a script is loaded. Control operations stay out of captures. Rejected cross-origin control attempts produce a 403 record with an empty body so local paths and scripts stay private.
 
 ```sh
 base=http://127.0.0.1:8642
@@ -63,10 +63,11 @@ curl -sS -X POST "$base/_bench/reset"
 
 ## Capture and size
 
-The [capture schema](schemas/capture.schema.json) describes each JSONL record. One process should own each output file. Records append in completion order. Sort by `seq` for arrival order across restarts. A lane's `call` counts valid generations in the order their bodies are processed. Timestamps are UTC. `inspect` shows totals by lane and the last generation prompt, which may contain private text.
+The [capture schema](schemas/capture.schema.json) describes each JSONL record. One process should own each output file. Records append in completion order. Sort by `seq` for arrival order across restarts. A lane's `call` counts valid generations in the order their bodies are processed. Timestamps are UTC. `inspect` shows totals by lane and the last generation prompt, which may contain private text. Its error total includes failed and unscripted requests plus upstream HTTP 4xx and 5xx responses. The upstream count is also shown separately.
 
-- `request.raw` is a string preserving whitespace and field order. Only `user-agent`, `anthropic-version` and `content-type` are retained from headers. Query strings are excluded. Credential fields and known key values can be redacted even in raw data. Keep secrets out of the conversation itself.
+- `request.raw` is a string preserving whitespace and field order. Only `user-agent`, `anthropic-version` and `content-type` are retained from headers. Query strings are excluded. The recorder decodes JSON field names before masking credential values, including nested or escaped names. Other tokens retain their original formatting. Header names such as `x-max-tokens` do not identify credentials. Common local placeholders such as `test` and `bench` remain ordinary words in prompts and model names. Credential fields, full authorization headers and configured upstream keys are always subject to masking. Keep secrets out of the conversation itself.
 - `request.normalized` has `messages` or `prompt`, `params` and `stream`. Top-level system content becomes the first system message. Content parts stay intact. The aliases `n_predict`, `max_length` and `max_completion_tokens` map to `max_tokens`. Stop sequences map to `stop` and `sampler_seed` maps to `seed`. Other parameters remain available.
+- If a scripted or echo stream is interrupted, `status` is `error` and `response.text` and `response.reasoning` contain only deltas written by the server before the interruption. The full intended reply, finish and usage live in `response.planned`. A successful server write cannot confirm that a client displayed a token.
 - `size.characters` counts Unicode code points in message content joined by newlines or the text prompt. Text, thinking and nested content contribute. Attachments, role labels, tool declarations and provider chat templates are outside this measure. `estimated_tokens` rounds characters divided by four up. For exact encoding of that text, cache a compatible public Hugging Face tokenizer once, then run offline.
 
 ```sh
@@ -83,6 +84,6 @@ mors-bench-endpoint serve --mode proxy --upstream https://api.example.org/v1 \
   --upstream-key-env BENCH_PROVIDER_KEY --out proxy.jsonl
 ```
 
-Set the named environment variable before launch. Only proxy mode sends model requests outside the process. It may incur provider charges. Use one trusted OpenAI-compatible or Anthropic upstream per server. The optional trailing `/v1` is normalized. The lane prefix, query, frontend credentials and cookies are removed. Provider credentials come from the named variable. Redirects are not followed. The HTTP status, content type and UTF-8 response body (including SSE framing) are captured and the response streams through immediately. Upstream HTTP errors retain their status and count as `proxied`. Transport failures count as `error`.
+Set the named environment variable before launch. Only proxy mode sends model requests outside the process. It may incur provider charges. Use one trusted OpenAI-compatible or Anthropic upstream per server. The optional trailing `/v1` is normalized. The lane prefix, query, frontend credentials and cookies are removed. Provider credentials come from the named variable. Redirects are not followed. The proxy masks reflected credentials before forwarding or saving the UTF-8 response. It buffers one SSE line at a time so a key split across network chunks is filtered before delivery. Other responses are filtered as a whole. Captures retain HTTP status, content type and the filtered body, including SSE framing. Upstream HTTP errors retain their status and count as `proxied`. Transport failures count as `error`.
 
 See [NOTES](NOTES.md) for verified clients, interoperability details and limitations.
