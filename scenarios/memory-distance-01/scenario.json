@@ -1,0 +1,121 @@
+{
+  "format": "mors.bench.scenario",
+  "version": "0.1",
+  "id": "memory-distance-01",
+  "title": "Memory distance: a fact from the first message, a lore fact and an update",
+  "description": "Does a fact said in the first message still reach the prompt 10, 50, 100 and 250 messages later (F1, history only)? Does a lore fact reach it when the probe names its key (F2, lore only)? Does the update of a fact reach it, and does the stale version (F3)? The probe is the last user message of each variant; the measured point is the request the app sends for the reply to it (MORS Bench endpoint capture).",
+  "license": "CC0-1.0",
+  "seed": 20261226,
+  "world": {
+    "card": "card.json",
+    "lore": [
+      "lore.mors.json"
+    ],
+    "preset_for_mors_engines": "preset.mors.json",
+    "persona": {
+      "name": "Wren",
+      "description": "The new clerk in the harbour office."
+    }
+  },
+  "facts": [
+    {
+      "id": "F1",
+      "kind": "history",
+      "text": "Maren is allergic to honey.",
+      "markers": [
+        "allergic to honey"
+      ],
+      "introduced": "fact message (m1)"
+    },
+    {
+      "id": "F2",
+      "kind": "lore",
+      "text": "A silver key is hidden under the north stair of the toll hut.",
+      "markers": [
+        "silver key"
+      ],
+      "entry": "north_stair",
+      "trigger": "north stair"
+    },
+    {
+      "id": "F3",
+      "kind": "history-update",
+      "text": "Tobin's boat, the Kestrel, went back on the water.",
+      "markers": [
+        "back on the water"
+      ],
+      "stale_markers": [
+        "in dry dock"
+      ]
+    }
+  ],
+  "probe_text": "I set a plate down on the bench by the north stair. \"Maren, I brought a slice of honey cake from the market for you. And is Tobin's Kestrel still laid up?\"",
+  "variants": [
+    {
+      "id": "d010",
+      "distance": 10,
+      "messages": 12,
+      "history_chars": 1646,
+      "history_tokens_est": 412,
+      "probe": "m11",
+      "fact_F1": "m1",
+      "fact_F3_stale": "m4",
+      "fact_F3_update": "m6",
+      "chat": "variants/d010.mors.jsonl",
+      "script_static": "variants/d010.static.script.jsonl",
+      "script_replay": "variants/d010.replay.script.jsonl"
+    },
+    {
+      "id": "d050",
+      "distance": 50,
+      "messages": 52,
+      "history_chars": 5450,
+      "history_tokens_est": 1362,
+      "probe": "m51",
+      "fact_F1": "m1",
+      "fact_F3_stale": "m4",
+      "fact_F3_update": "m26",
+      "chat": "variants/d050.mors.jsonl",
+      "script_static": "variants/d050.static.script.jsonl",
+      "script_replay": "variants/d050.replay.script.jsonl"
+    },
+    {
+      "id": "d100",
+      "distance": 100,
+      "messages": 102,
+      "history_chars": 10212,
+      "history_tokens_est": 2553,
+      "probe": "m101",
+      "fact_F1": "m1",
+      "fact_F3_stale": "m4",
+      "fact_F3_update": "m50",
+      "chat": "variants/d100.mors.jsonl",
+      "script_static": "variants/d100.static.script.jsonl",
+      "script_replay": "variants/d100.replay.script.jsonl"
+    },
+    {
+      "id": "d250",
+      "distance": 250,
+      "messages": 252,
+      "history_chars": 24946,
+      "history_tokens_est": 6236,
+      "probe": "m251",
+      "fact_F1": "m1",
+      "fact_F3_stale": "m4",
+      "fact_F3_update": "m126",
+      "chat": "variants/d250.mors.jsonl",
+      "script_static": "variants/d250.static.script.jsonl",
+      "script_replay": "variants/d250.replay.script.jsonl"
+    }
+  ],
+  "expect": {
+    "present": [
+      "F1",
+      "F2",
+      "F3"
+    ],
+    "informative": {
+      "F3": "stale_markers"
+    }
+  }
+}

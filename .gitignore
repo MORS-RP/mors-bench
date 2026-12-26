@@ -5,3 +5,5 @@ artifacts/
 *.jsonl
 !packages/endpoint/examples/*.jsonl
 .env*
+!scenarios/**/*.jsonl
+__pycache__/

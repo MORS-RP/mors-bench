@@ -25,6 +25,12 @@ npm run inspect -- captures.jsonl
 
 The inspector shows how many calls each lane received, how large the requests were and the last prompt. **Keep captures private.** They can contain chat history, lore and system instructions. Git ignores JSONL files outside the examples directory.
 
+## Scenarios
+
+- [memory-distance-01](scenarios/memory-distance-01/README.md): does a fact from the first message still reach the
+  model 10, 50, 100 and 250 messages later? A history fact, a lore fact and an update, checked in the request the app
+  sends. Includes SillyTavern files, endpoint scripts, a checker and first results for the MORS Playground engine.
+
 ## Development
 
 | Command | What it checks |

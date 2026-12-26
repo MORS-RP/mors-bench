@@ -1,0 +1,7 @@
+{"format": "mors.bench.script", "version": "0.1", "on_exhausted": "error"}
+{"match": {"lane": "main", "call": 1}, "reply": {"text": "Maren snorts and closes the ledger. \"True enough. One spoonful and my throat swells shut. Tell everyone who brings food into this office, clerk. Now, the morning boats.\""}}
+{"match": {"lane": "main", "call": 2}, "reply": {"text": "\"Most of the fleet is out past the breakwater,\" Maren says. \"Tobin's boat, the Kestrel, sits in dry dock until the new keel is fitted. Don't let him tell you otherwise.\""}}
+{"match": {"lane": "main", "call": 3}, "reply": {"text": "Maren taps the window with her pen. \"Look there. Tobin's Kestrel went back on the water this morning, new keel and all. Mark her as working again in the book.\""}}
+{"match": {"lane": "main", "call": 4}, "reply": {"text": "She points with her pen towards the ferry slip. \"Go and see for yourself. Take an oilskin.\""}}
+{"match": {"lane": "main", "call": 5}, "reply": {"text": "Maren rubs her eyes. \"If the numbers are wrong, they were wrong yesterday too. Mark it and move on.\""}}
+{"match": {"lane": "main", "call": 6}, "reply": {"text": "Maren pushes the plate away. \"Take that out of here.\""}}

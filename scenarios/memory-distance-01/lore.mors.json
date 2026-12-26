@@ -1,0 +1,130 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Gullhaven",
+    "description": "A small harbour for MORS Bench scenario memory-distance-01. Synthetic, CC0 1.0.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "depth": 4,
+    "include_names": true,
+    "sources": [
+      "chat"
+    ],
+    "whole_words": true,
+    "max_recursion": 1
+  },
+  "entries": [
+    {
+      "id": "north_stair",
+      "title": "The north stair",
+      "comment": "Fact F2: reaches the prompt only through this entry.",
+      "content": "Under the loose third board of the north stair in the toll hut lies a silver key. Only Maren knows it opens the old customs chest.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "north stair"
+            ]
+          }
+        ]
+      },
+      "order": 100
+    },
+    {
+      "id": "lighthouse",
+      "title": "The lighthouse",
+      "comment": "Distractor: its keys appear in the filler.",
+      "content": "The Gullhaven lighthouse is kept by two brothers who have not spoken to each other in nine years. They take turns by the week.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lighthouse"
+            ]
+          }
+        ]
+      },
+      "order": 110
+    },
+    {
+      "id": "fish_market",
+      "title": "The fish market",
+      "comment": "Distractor: its keys appear in the filler.",
+      "content": "The fish market opens at dawn and closes when the ice runs out. Prices are chalked on a slate and argued over loudly.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "fish market"
+            ]
+          }
+        ]
+      },
+      "order": 111
+    },
+    {
+      "id": "net_sheds",
+      "title": "The net sheds",
+      "comment": "Distractor: its keys appear in the filler.",
+      "content": "The net sheds stand on stilts above the shingle. Children dare each other to sleep in them on storm nights.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "net sheds"
+            ]
+          }
+        ]
+      },
+      "order": 112
+    },
+    {
+      "id": "ferry_slip",
+      "title": "The ferry slip",
+      "comment": "Distractor: its keys appear in the filler.",
+      "content": "The ferry crosses to the island twice a day when the swell allows. Its captain is deaf in one ear and pretends otherwise.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "ferry slip",
+              "ferry"
+            ]
+          }
+        ]
+      },
+      "order": 113
+    },
+    {
+      "id": "chapel",
+      "title": "The chapel",
+      "comment": "Distractor: its keys appear in the filler.",
+      "content": "The chapel bell rings for drowned sailors. It has rung twice this year, both times in the spring gales.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "chapel"
+            ]
+          }
+        ]
+      },
+      "order": 114
+    }
+  ]
+}

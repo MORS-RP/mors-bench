@@ -1,0 +1,66 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.mors-rp.bench.memory-distance",
+  "name": "Memory distance (MORS Bench)",
+  "description": "A plain roleplay preset for MORS Bench scenario memory-distance-01: rules, card, lore, persona, history. Synthetic, CC0 1.0.",
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "blocks": [
+    {
+      "id": "main",
+      "content": "You narrate a roleplay in a small harbour town. You write {{ char }} and the world. {{ user }} belongs to the user: never decide their words or choices."
+    },
+    {
+      "id": "lore_before",
+      "source": {
+        "from": "lore",
+        "anchor": "before_character"
+      }
+    },
+    {
+      "id": "char_description",
+      "source": {
+        "from": "card.description"
+      },
+      "content": "<character name=\"{{ char }}\">\n{{ source }}\n</character>"
+    },
+    {
+      "id": "char_personality",
+      "source": {
+        "from": "card.personality"
+      },
+      "content": "{{ char }}'s personality: {{ source }}"
+    },
+    {
+      "id": "lore_after",
+      "source": {
+        "from": "lore",
+        "anchor": "after_character"
+      }
+    },
+    {
+      "id": "scenario",
+      "source": {
+        "from": "card.scenario"
+      },
+      "content": "<scenario>\n{{ source }}\n</scenario>"
+    },
+    {
+      "id": "history",
+      "source": {
+        "from": "history",
+        "names": "group"
+      }
+    }
+  ],
+  "budget": {
+    "reply_tokens": 400,
+    "history": {
+      "keep_min_messages": 4
+    },
+    "trim_order": [
+      "history"
+    ]
+  }
+}
