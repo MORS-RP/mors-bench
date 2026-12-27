@@ -1,0 +1,196 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:mors:bench:requires:0.1",
+  "title": "MORS Bench Capability Manifest 0.1: case requirements fragment",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "requires"
+  ],
+  "properties": {
+    "requires": {
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "all"
+          ]
+        },
+        {
+          "required": [
+            "any_of"
+          ]
+        },
+        {
+          "required": [
+            "paths"
+          ]
+        }
+      ],
+      "properties": {
+        "all": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/definitions/CapabilityId"
+          }
+        },
+        "any_of": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/definitions/CapabilityId"
+            }
+          }
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/definitions/CapabilityId"
+            }
+          }
+        },
+        "minimum": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "history_messages": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "lore_entries": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "context_tokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "participants": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "token_counter": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "dependencies": {
+            "context_tokens": [
+              "token_counter"
+            ],
+            "token_counter": [
+              "context_tokens"
+            ]
+          }
+        }
+      }
+    },
+    "optional": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/definitions/CapabilityId"
+      }
+    }
+  },
+  "definitions": {
+    "CapabilityId": {
+      "anyOf": [
+        {
+          "enum": [
+            "budget.calls",
+            "budget.context",
+            "budget.lore",
+            "budget.memory",
+            "budget.response",
+            "budget.time",
+            "input.character",
+            "input.documents",
+            "input.greeting",
+            "input.group",
+            "input.history",
+            "input.lore",
+            "input.memory",
+            "input.persona",
+            "input.preset",
+            "input.scenario",
+            "input.state",
+            "model.auxiliary",
+            "model.auxiliary_scripted",
+            "model.endpoint",
+            "model.parameters",
+            "model.scripted",
+            "model.seed",
+            "model.select",
+            "observe.auxiliary",
+            "observe.cost",
+            "observe.errors",
+            "observe.latency",
+            "observe.lore_candidates",
+            "observe.lore_delivered",
+            "observe.lore_selected",
+            "observe.memory",
+            "observe.memory_reads",
+            "observe.memory_writes",
+            "observe.model_calls",
+            "observe.model_input",
+            "observe.origins",
+            "observe.prompt",
+            "observe.raw_reply",
+            "observe.rejections",
+            "observe.reply",
+            "observe.request",
+            "observe.state",
+            "observe.state_changes",
+            "observe.stored_reply",
+            "observe.summaries",
+            "observe.token_usage",
+            "observe.truncation",
+            "session.clone",
+            "session.create",
+            "session.isolate",
+            "session.reset",
+            "session.restart",
+            "session.restore",
+            "session.save",
+            "turn.assistant",
+            "turn.branch",
+            "turn.continue",
+            "turn.delete",
+            "turn.edit",
+            "turn.generate",
+            "turn.preview",
+            "turn.regenerate",
+            "turn.reprocess",
+            "turn.settle",
+            "turn.speaker",
+            "turn.swipe",
+            "turn.user"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^x\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+        }
+      ]
+    }
+  }
+}
