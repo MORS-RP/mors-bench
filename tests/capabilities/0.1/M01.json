@@ -1,0 +1,107 @@
+{
+  "id": "M01",
+  "description": "Unchanged",
+  "manifest": {
+    "format": "mors.bench.capabilities",
+    "version": "0.1",
+    "setup_id": "harbour-local-01",
+    "subject": {
+      "name": "Harbour Example",
+      "build": "2.4.1"
+    },
+    "configuration": "Disposable local profile per run; default retrieval; synchronous updates; main model routed to a scripted endpoint on 127.0.0.1; no helpers; internal ranking settings unavailable.",
+    "adapter": {
+      "name": "Harbour lab procedure",
+      "revision": "1",
+      "methods": [
+        "manual",
+        "endpoint"
+      ]
+    },
+    "capabilities": {
+      "session.create": {
+        "status": "available",
+        "via": "native"
+      },
+      "session.isolate": {
+        "status": "available",
+        "via": "external"
+      },
+      "turn.user": {
+        "status": "available",
+        "via": "native"
+      },
+      "turn.generate": {
+        "status": "available",
+        "via": "native"
+      },
+      "turn.settle": {
+        "status": "available",
+        "via": "native"
+      },
+      "turn.assistant": {
+        "status": "unsupported"
+      },
+      "model.scripted": {
+        "status": "available",
+        "via": "external"
+      },
+      "observe.request": {
+        "status": "available",
+        "via": "external",
+        "evidence": [
+          "capture"
+        ]
+      },
+      "observe.memory": {
+        "status": "unobservable"
+      },
+      "observe.reply": {
+        "status": "available",
+        "via": "native"
+      }
+    },
+    "limits": {
+      "history_messages": 500,
+      "lore_entries": null
+    },
+    "evidence": {
+      "capture": {
+        "kind": "probe",
+        "by": "Example lab",
+        "ref": "lab:harbour-local-01/preflight/1"
+      }
+    }
+  },
+  "case": {
+    "requires": {
+      "all": [
+        "session.create",
+        "session.isolate",
+        "turn.user",
+        "turn.generate",
+        "turn.settle",
+        "observe.request"
+      ],
+      "paths": [
+        [
+          "turn.assistant"
+        ],
+        [
+          "turn.generate",
+          "model.scripted"
+        ]
+      ],
+      "minimum": {
+        "history_messages": 500
+      }
+    },
+    "optional": [
+      "observe.memory"
+    ]
+  },
+  "expected": {
+    "decision": "eligible",
+    "path": 1
+  }
+}

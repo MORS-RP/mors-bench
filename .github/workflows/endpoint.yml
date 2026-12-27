@@ -28,7 +28,7 @@ jobs:
       - run: npm test
       - name: Run the same suite on Bun
         if: matrix.node == 24
-        run: npx --yes --package bun@1.5.0 bun test packages/endpoint/test
+        run: npx --yes --package bun@1.5.0 bun test packages/endpoint/test packages/capabilities/test
       - run: npm run test:package
       - name: Verify package and tag
         if: matrix.node == 24 && startsWith(github.ref, 'refs/tags/endpoint-v')

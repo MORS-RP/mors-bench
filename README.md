@@ -31,11 +31,18 @@ The inspector shows how many calls each lane received, how large the requests we
   model 10, 50, 100 and 250 messages later? A history fact, a lore fact and an update, checked in the request the app
   sends. Includes SillyTavern files, endpoint scripts, a checker and first results for the MORS Playground engine.
 
+## Specifications
+
+- [Capability Manifest 0.1](spec/capabilities/0.1/spec.md), draft: what a test setup can control and observe, what a
+  case requires, and how a runner decides whether the case can run. No MORS format support is needed to take part.
+  With [schemas](schemas/capabilities/0.1/), [conformance rows](tests/capabilities/0.1/) and a
+  [reference matcher](packages/capabilities/README.md).
+
 ## Development
 
 | Command | What it checks |
 | --- | --- |
-| `npm test` | Builds the TypeScript package and runs integration tests on Node.js |
+| `npm test` | Builds the TypeScript package and runs the endpoint integration tests and the capability matcher tests on Node.js |
 | `npm run test:bun` | Runs the same test suite on Bun |
 | `npm run test:package` | Builds a tarball in `artifacts/`, installs it in a clean directory and tests the `serve` and `inspect` commands |
 

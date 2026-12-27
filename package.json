@@ -5,9 +5,9 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces",
-    "test": "npm run build && node --test packages/endpoint/test/*.test.mjs",
-    "test:bun": "npm run build && bun test packages/endpoint/test",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run build && node --test packages/endpoint/test/*.test.mjs packages/capabilities/test/*.test.mjs",
+    "test:bun": "npm run build && bun test packages/endpoint/test packages/capabilities/test",
     "serve": "node packages/endpoint/dist/cli.js serve",
     "inspect": "node packages/endpoint/dist/cli.js inspect",
     "pack:endpoint": "mkdir -p artifacts && npm pack --workspace @mors-rp/bench-endpoint --pack-destination ./artifacts",

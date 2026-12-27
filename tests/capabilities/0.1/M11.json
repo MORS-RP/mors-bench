@@ -1,0 +1,80 @@
+{
+  "id": "M11",
+  "description": "Use §7.1 with §7 case",
+  "manifest": {
+    "format": "mors.bench.capabilities",
+    "version": "0.1",
+    "setup_id": "glass-01",
+    "subject": {
+      "name": "Glass Example",
+      "build": "2.1"
+    },
+    "configuration": "Fresh local profile per run, offline defaults, bundled model, no shared memory.",
+    "adapter": {
+      "name": "Operator protocol",
+      "revision": "3",
+      "methods": [
+        "manual"
+      ]
+    },
+    "capabilities": {
+      "session.create": {
+        "status": "available",
+        "via": "native"
+      },
+      "session.isolate": {
+        "status": "available",
+        "via": "external"
+      },
+      "turn.user": {
+        "status": "available",
+        "via": "native"
+      },
+      "turn.generate": {
+        "status": "available",
+        "via": "native"
+      },
+      "observe.reply": {
+        "status": "available",
+        "via": "native"
+      },
+      "observe.request": {
+        "status": "unobservable"
+      }
+    }
+  },
+  "case": {
+    "requires": {
+      "all": [
+        "session.create",
+        "session.isolate",
+        "turn.user",
+        "turn.generate",
+        "turn.settle",
+        "observe.request"
+      ],
+      "paths": [
+        [
+          "turn.assistant"
+        ],
+        [
+          "turn.generate",
+          "model.scripted"
+        ]
+      ],
+      "minimum": {
+        "history_messages": 500
+      }
+    },
+    "optional": [
+      "observe.memory"
+    ]
+  },
+  "expected": {
+    "decision": "ineligible",
+    "blockers": [
+      "observe.request"
+    ],
+    "status": "UNOBSERVABLE"
+  }
+}

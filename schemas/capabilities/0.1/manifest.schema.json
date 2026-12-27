@@ -1,0 +1,363 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:mors:bench:capabilities:0.1",
+  "title": "MORS Bench Capability Manifest 0.1",
+  "description": "Structure only. Evidence IDs used by claims must exist in the evidence map; the matcher checks that.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "setup_id",
+    "subject",
+    "configuration",
+    "adapter",
+    "capabilities"
+  ],
+  "properties": {
+    "format": {
+      "const": "mors.bench.capabilities"
+    },
+    "version": {
+      "const": "0.1"
+    },
+    "setup_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "build"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "build": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "components": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "configuration": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "adapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "revision",
+        "methods"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "methods": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "direct",
+              "api",
+              "plugin",
+              "library",
+              "file",
+              "endpoint",
+              "ui",
+              "manual"
+            ]
+          }
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/definitions/CapabilityId"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/Claim"
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "history_messages": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lore_entries": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "context_tokens": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "participants": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "token_counter": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "if": {
+        "required": [
+          "context_tokens"
+        ],
+        "properties": {
+          "context_tokens": {
+            "type": "integer"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "token_counter"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "token_counter"
+          ]
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "by",
+          "ref"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "declaration",
+              "probe",
+              "review"
+            ]
+          },
+          "by": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "ref": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "extensions": {
+      "type": "object"
+    }
+  },
+  "definitions": {
+    "CapabilityId": {
+      "anyOf": [
+        {
+          "enum": [
+            "budget.calls",
+            "budget.context",
+            "budget.lore",
+            "budget.memory",
+            "budget.response",
+            "budget.time",
+            "input.character",
+            "input.documents",
+            "input.greeting",
+            "input.group",
+            "input.history",
+            "input.lore",
+            "input.memory",
+            "input.persona",
+            "input.preset",
+            "input.scenario",
+            "input.state",
+            "model.auxiliary",
+            "model.auxiliary_scripted",
+            "model.endpoint",
+            "model.parameters",
+            "model.scripted",
+            "model.seed",
+            "model.select",
+            "observe.auxiliary",
+            "observe.cost",
+            "observe.errors",
+            "observe.latency",
+            "observe.lore_candidates",
+            "observe.lore_delivered",
+            "observe.lore_selected",
+            "observe.memory",
+            "observe.memory_reads",
+            "observe.memory_writes",
+            "observe.model_calls",
+            "observe.model_input",
+            "observe.origins",
+            "observe.prompt",
+            "observe.raw_reply",
+            "observe.rejections",
+            "observe.reply",
+            "observe.request",
+            "observe.state",
+            "observe.state_changes",
+            "observe.stored_reply",
+            "observe.summaries",
+            "observe.token_usage",
+            "observe.truncation",
+            "session.clone",
+            "session.create",
+            "session.isolate",
+            "session.reset",
+            "session.restart",
+            "session.restore",
+            "session.save",
+            "turn.assistant",
+            "turn.branch",
+            "turn.continue",
+            "turn.delete",
+            "turn.edit",
+            "turn.generate",
+            "turn.preview",
+            "turn.regenerate",
+            "turn.reprocess",
+            "turn.settle",
+            "turn.speaker",
+            "turn.swipe",
+            "turn.user"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^x\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+        }
+      ]
+    },
+    "Claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "available",
+            "partial",
+            "unsupported",
+            "unobservable",
+            "unknown",
+            "not_applicable"
+          ]
+        },
+        "via": {
+          "enum": [
+            "native",
+            "translated",
+            "external"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
+        },
+        "note": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "available",
+              "partial"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "via"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "via"
+          ]
+        }
+      }
+    }
+  }
+}
