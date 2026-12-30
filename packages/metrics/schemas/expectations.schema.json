@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:mors:bench:expectations:0.1",
+  "type": "object", "additionalProperties": false,
+  "required": ["format", "version", "suite_id", "checks"],
+  "properties": {
+    "format": { "const": "mors.bench.expectations" },
+    "version": { "const": "0.1" },
+    "suite_id": { "type": "string" },
+    "checks": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false, "minProperties": 3,
+        "required": ["scenario_id", "turn"],
+        "properties": {
+          "scenario_id": { "type": "string" },
+          "turn": { "type": "integer", "minimum": 1 },
+          "delivered": { "$ref": "#/definitions/refs" },
+          "absent": { "$ref": "#/definitions/refs" },
+          "state_after": {
+            "type": "object", "minProperties": 1,
+            "propertyNames": { "pattern": "^(chat|state\\.[a-z][a-z0-9_]{0,63})\\.[a-z][a-z0-9_]{0,63}$" }
+          },
+          "contains": { "$ref": "#/definitions/literals" },
+          "excludes": { "$ref": "#/definitions/literals" }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "refs": {
+      "type": "array", "uniqueItems": true, "minItems": 1,
+      "items": { "type": "string", "pattern": "^[^\\s/]+/[^\\s/]+$" }
+    },
+    "literals": {
+      "type": "array", "uniqueItems": true, "minItems": 1,
+      "items": { "type": "string", "pattern": "\\S" }
+    }
+  }
+}

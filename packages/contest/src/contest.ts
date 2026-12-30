@@ -1,0 +1,145 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  renameSync,
+  writeFileSync,
+  unlinkSync,
+} from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import { runSuite, validateSuite, type Turn } from '@mors-rp/bench-runner';
+import { analyze } from '@mors-rp/bench-metrics';
+import { prepare, collect } from '@mors-rp/bench-judge';
+import { renderBatch } from '@mors-rp/bench-report';
+import { ContestError, expand, json, readSnapshot, type Snapshot } from './plan.js';
+import { standings } from './standings.js';
+import { renderStandings } from './html.js';
+
+export { planContest, ContestError } from './plan.js';
+export type { Standings } from './standings.js';
+
+function save(path: string, data: unknown) {
+  writeFileSync(path, typeof data === 'string' ? data : JSON.stringify(data, null, 2) + '\n', {
+    mode: 0o600,
+    flag: 'wx',
+  });
+}
+function newDir(path: string) {
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  mkdirSync(path, { mode: 0o700 });
+}
+function seal(snapshot: unknown, key: unknown) {
+  return createHash('sha256')
+    .update(JSON.stringify([snapshot, key]))
+    .digest('hex');
+}
+const planFile = 'plan.contest-private.json';
+const keyFile = 'private.judge-key.json';
+const sealFile = 'binding.contest-private.json';
+
+export interface RunOptions {
+  out: string;
+  resume?: boolean;
+  signal?: AbortSignal;
+  onTurn?: (row: Turn) => void;
+}
+export async function runContest(file: string, options: RunOptions) {
+  const snapshot = readSnapshot(file);
+  const plan = expand(snapshot);
+  const root = resolve(options.out);
+  const journal = join(root, 'run.jsonl');
+  const review = join(root, 'review');
+  if (options.resume) {
+    if (existsSync(review)) throw new ContestError('Sheets have already been issued. Keep this round fixed.');
+    if (!isDeepStrictEqual(json(join(root, planFile)), snapshot))
+      throw new ContestError('Contest plan changed. Start a new round.');
+  } else {
+    await validateSuite(plan.suite);
+    newDir(root);
+    save(join(root, planFile), snapshot);
+  }
+  const lock = join(root, 'contest.lock');
+  save(lock, 'Running\n');
+  try {
+    if (existsSync(review)) throw new ContestError('Sheets have already been issued.');
+    const summary = await runSuite(plan.suite, {
+      out: journal,
+      resume: !!options.resume && existsSync(journal),
+      ...(options.signal && { signal: options.signal }),
+      ...(options.onTurn && { onTurn: options.onTurn }),
+    });
+    if (summary.failed || summary.pending || options.signal?.aborted) return { summary, sheets: 0 };
+    const metrics = await analyze(journal, plan.checks);
+    const { key, sheets } = await prepare(journal, { judges: plan.judges });
+    if (key.source_digest !== metrics.source_digest || key.packets[0]!.items.length !== summary.turns)
+      throw new ContestError('Journal changed while preparing the round');
+    // A round appears only once every sheet and the matching organizer key have been written.
+    const temp = mkdtempSync(join(root, '.preparing-'));
+    newDir(join(temp, 'sheets'));
+    newDir(join(temp, 'returned'));
+    for (const sheet of sheets) save(join(temp, 'sheets', sheet.filename), sheet.html);
+    save(join(temp, keyFile), key);
+    save(join(temp, sealFile), { digest: seal(snapshot, key) });
+    save(join(temp, 'run.metrics.json'), metrics);
+    renameSync(temp, review);
+    return { summary, sheets: sheets.length };
+  } finally {
+    unlinkSync(lock);
+  }
+}
+
+export async function finishContest(
+  round: string,
+  { out, preview = false }: { out: string; preview?: boolean },
+) {
+  const review = join(round, 'review');
+  const snapshot = json(join(round, planFile)) as Snapshot;
+  const key = json(join(review, keyFile));
+  if (!isDeepStrictEqual({ digest: seal(snapshot, key) }, json(join(review, sealFile))))
+    throw new ContestError('Contest plan or organizer key changed after sheet generation');
+  const plan = expand(snapshot);
+  const returned = join(review, 'returned');
+  const names = readdirSync(returned, { withFileTypes: true }).filter((f) => !f.name.startsWith('.'));
+  if (names.some((f) => !f.isFile() || !f.name.endsWith('.ballot.json')))
+    throw new ContestError('Only completed .ballot.json files belong in review/returned');
+  const ballots = names.map((f) => json(join(returned, f.name)));
+  const jury = ballots.length ? collect(key, ballots) : undefined;
+  const metrics = await analyze(join(round, 'run.jsonl'), plan.checks);
+  if (!isDeepStrictEqual(json(join(review, 'run.metrics.json')), metrics))
+    throw new ContestError('Run or Metrics changed after sheet generation');
+  const result = standings(plan, metrics, jury, preview);
+  const placements = new Map(
+    result.entries.map(({ id, score, rank }) => [id, { rank, score, entries: result.entries.length }]),
+  );
+  const reports = renderBatch(metrics, plan.participants, jury, placements);
+  const table = renderStandings(result);
+  newDir(out);
+  newDir(join(out, 'reports'));
+  for (const file of reports) save(join(out, 'reports', file.filename), file.html);
+  if (preview) {
+    const votes = new Map(jury?.items.map((i) => [i.line, i.votes.length]));
+    const gaps = metrics.attempts
+      .filter((a) => a.status === 'ok' && (votes.get(a.line) ?? 0) < plan.minReviews)
+      .map(({ line, model_id, scenario_id, seed, turn }) => ({
+        line,
+        model_id,
+        scenario_id,
+        seed,
+        turn,
+        reviews: votes.get(line) ?? 0,
+      }));
+    save(join(out, 'gaps.contest-private.json'), gaps);
+  }
+  save(join(out, 'results.standings.json'), result);
+  save(join(out, 'results.standings.html'), table);
+  return {
+    stage: result.stage,
+    received: result.received,
+    judges: result.judges,
+    reports: reports.length,
+    below_minimum: result.entries.reduce((n, e) => n + e.below_minimum, 0),
+  };
+}

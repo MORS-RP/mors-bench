@@ -1,0 +1,166 @@
+.submission {
+  grid-template-columns: minmax(0, 1fr) 153px minmax(160px, 0.58fr) 213px;
+  gap: 16px;
+}
+.chip {
+  justify-self: start;
+  white-space: nowrap;
+}
+.entry {
+  align-items: center;
+}
+.tile {
+  color: var(--accent);
+  background: #32244a;
+  border-color: var(--line);
+}
+.meter {
+  font-size: 14px;
+  font-weight: 790;
+  font-variant-numeric: tabular-nums;
+}
+.breakdown {
+  font-size: 13px;
+  font-weight: 640;
+  color: var(--muted);
+}
+progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 7px;
+  border: 0;
+  overflow: hidden;
+  background: var(--raised);
+  margin: 6px 0;
+  color: var(--accent);
+  --fill: var(--accent);
+}
+progress::-webkit-progress-bar {
+  background: var(--raised);
+}
+progress::-webkit-progress-value {
+  background: var(--fill);
+}
+progress::-moz-progress-bar {
+  background: var(--fill);
+}
+[data-stage='submitted'] :is(.chip, .tile) {
+  color: var(--green);
+  background: #102e26;
+  border-color: #24735a;
+}
+[data-stage='submitted'] progress {
+  --fill: var(--green);
+}
+[data-stage='ready'] :is(.chip, .tile) {
+  color: var(--accent);
+  background: #32244a;
+  border-color: #605579;
+}
+[data-stage='ready'] progress {
+  --fill: var(--accent);
+}
+[data-stage='new'] :is(.chip, .tile) {
+  color: var(--copy);
+  background: var(--raised);
+  border-color: var(--line);
+}
+:is([data-stage='expired'], [data-stage='unavailable']) :is(.chip, .tile) {
+  color: var(--amber);
+  background: #3b2b15;
+  border-color: #795326;
+}
+:is([data-stage='expired'], [data-stage='unavailable']) .controls {
+  grid-column: -2;
+}
+@media (max-width: 1020px) {
+  .submission {
+    grid-template-columns: minmax(0, 1fr) 139px 150px 195px;
+    gap: 10px;
+  }
+  .remove {
+    margin-left: 0;
+  }
+  .controls .open {
+    padding: 9px 10px;
+  }
+  .entry {
+    gap: 10px;
+  }
+}
+@media (max-width: 895px) {
+  #collection .panel-head .actions {
+    grid-template-columns: 1fr auto;
+  }
+  .submission {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 15px;
+  }
+  .entry {
+    grid-column: 1;
+  }
+  .chip {
+    justify-self: end;
+  }
+  .controls {
+    grid-column: 2;
+  }
+  .meter {
+    max-width: 330px;
+  }
+}
+@media (max-width: 660px) {
+  .bar .audience {
+    display: none;
+  }
+  .submission {
+    gap: 12px;
+  }
+  .text h3 {
+    margin: 0 0 2px;
+  }
+  .metadata,
+  .breakdown {
+    font-size: 12px;
+  }
+  .meter {
+    font-size: 13px;
+  }
+}
+@media (max-width: 535px) {
+  .entry {
+    grid-column: 1/-1;
+  }
+  .chip {
+    grid-row: 2;
+    grid-column: 2;
+    align-self: start;
+    margin-top: 3px;
+  }
+  .meter {
+    grid-row: 2;
+  }
+  .controls {
+    grid-column: 1/-1;
+  }
+  .controls .open {
+    flex: 1;
+  }
+  .controls .mini {
+    margin-left: auto;
+  }
+  [data-stage='submitted'] .controls {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: end;
+    margin-bottom: -6px;
+  }
+  [data-stage='submitted'] .chip {
+    margin: 0;
+  }
+  :is([data-stage='expired'], [data-stage='unavailable']) .chip {
+    grid-column: 1;
+    justify-self: start;
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "format": "mors.bench.suite",
+  "version": "0.1",
+  "id": "tavern",
+  "models": [
+    { "id": "script", "api": "openai.chat", "base_url": "http://127.0.0.1:8642/v1", "model": "bench-main", "max_tokens": 64 }
+  ],
+  "seeds": [17],
+  "scenarios": [
+    {
+      "id": "unexpected-visitor",
+      "initial_messages": [{ "role": "system", "content": "You keep the tavern at the harbor." }],
+      "turns": ["I shut the door behind me.", "Is the ferry still running?"]
+    }
+  ]
+}

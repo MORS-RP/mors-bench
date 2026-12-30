@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:mors:bench:contest:0.1",
+  "title": "Creator Lab contest manifest",
+  "type": "object", "additionalProperties": false,
+  "required": ["format", "version", "title", "suite", "judges", "entries"],
+  "properties": {
+    "format": { "const": "mors.bench.contest" },
+    "version": { "const": "0.1" },
+    "title": { "$ref": "#/definitions/label" },
+    "suite": { "$ref": "#/definitions/file" },
+    "expectations": { "$ref": "#/definitions/file" },
+    "judges": { "type": "integer", "minimum": 1, "maximum": 1000 },
+    "min_reviews": { "type": "integer", "minimum": 1, "maximum": 1000 },
+    "entries": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "title", "mors"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$" },
+          "title": { "$ref": "#/definitions/label" },
+          "author": { "$ref": "#/definitions/label" },
+          "mors": {
+            "type": "object", "additionalProperties": false, "minProperties": 1,
+            "properties": {
+              "preset": { "$ref": "#/definitions/file" },
+              "card": { "$ref": "#/definitions/file" },
+              "lorebooks": {
+                "type": "array",
+                "items": {
+                  "type": "object", "additionalProperties": false, "required": ["path", "binding", "kind"],
+                  "properties": {
+                    "path": { "$ref": "#/definitions/file" },
+                    "binding": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$" },
+                    "kind": { "enum": ["chat", "character", "persona", "global"] },
+                    "rank": { "type": "integer", "minimum": 0 }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "label": { "type": "string", "pattern": "\\S", "maxLength": 200 },
+    "file": { "type": "string", "pattern": "\\S" }
+  }
+}

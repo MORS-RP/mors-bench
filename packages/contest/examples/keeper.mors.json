@@ -1,0 +1,18 @@
+{
+  "format": "mors.preset", "version": "0.1", "id": "contest.keeper", "name": "Last crossing",
+  "variables": [{ "scope": "chat", "name": "bells", "type": "number", "default": 0 }],
+  "blocks": [
+    { "id": "main", "content": "Play {{ char }} in English. Write one vivid, brief reply in character. Leave choices to {{ user }}. Bell count: {{ chat.bells }}. If you actually ring the bell once, end with [BELL 1]." },
+    { "id": "character", "source": { "from": "card.description" } },
+    { "id": "personality", "source": { "from": "card.personality" } },
+    { "id": "scenario", "source": { "from": "card.scenario" } },
+    { "id": "player", "source": { "from": "persona.description" } },
+    { "id": "lore", "source": { "from": "lore", "anchor": "after_character" } },
+    { "id": "examples", "source": { "from": "examples" } },
+    { "id": "history", "source": { "from": "history" } }
+  ],
+  "captures": [
+    { "id": "bell", "pattern": "\\[BELL ([0-9]+)\\]", "strip": true,
+      "ops": [{ "op": "add", "var": "chat.bells", "value": "$1" }] }
+  ]
+}

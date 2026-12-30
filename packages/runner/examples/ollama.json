@@ -1,0 +1,19 @@
+{
+  "format": "mors.bench.suite",
+  "version": "0.1",
+  "id": "last-ferry",
+  "models": [
+    { "id": "small", "api": "ollama.chat", "base_url": "http://127.0.0.1:11434", "model": "lfm3:latest",
+      "context_tokens": 4096, "max_tokens": 128, "params": { "temperature": 0.4 } },
+    { "id": "medium", "api": "ollama.chat", "base_url": "http://127.0.0.1:11434", "model": "gemma4:e4b",
+      "context_tokens": 8192, "max_tokens": 128, "think": false, "params": { "temperature": 0.8 } }
+  ],
+  "seeds": [17],
+  "scenarios": [
+    {
+      "id": "pier",
+      "initial_messages": [{ "role": "system", "content": "You are a ferry captain. Reply in one short sentence." }],
+      "turns": ["I have a ticket to Rose Island. Can I board?", "Which island did I mention?"]
+    }
+  ]
+}

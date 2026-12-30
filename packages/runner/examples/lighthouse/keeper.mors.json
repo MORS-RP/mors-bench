@@ -1,0 +1,23 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "bench.keeper",
+  "name": "The lighthouse keeper",
+  "variables": [{ "scope": "chat", "name": "bells", "type": "number", "default": 0 }],
+  "options": [{ "id": "style", "type": "text", "label": "Style", "default": "Keep it brief." }],
+  "blocks": [
+    { "id": "main", "content": "Play {{ char }}. Leave all choices to {{ user }}. {{ opt.style }} Bell count: {{ chat.bells }}. If you ring the bell, end with [BELL 1]." },
+    { "id": "before", "source": { "from": "lore", "anchor": "before_character" } },
+    { "id": "character", "source": { "from": "card.description" } },
+    { "id": "personality", "source": { "from": "card.personality" } },
+    { "id": "scenario", "source": { "from": "card.scenario" } },
+    { "id": "player", "source": { "from": "persona.description" } },
+    { "id": "after", "source": { "from": "lore", "anchor": "after_character" } },
+    { "id": "examples", "source": { "from": "examples" } },
+    { "id": "history", "source": { "from": "history" } }
+  ],
+  "captures": [
+    { "id": "bell", "pattern": "\\[BELL ([0-9]+)\\]", "strip": true,
+      "ops": [{ "op": "add", "var": "chat.bells", "value": "$1" }] }
+  ]
+}

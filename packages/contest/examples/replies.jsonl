@@ -1,0 +1,5 @@
+{"format":"mors.bench.script","version":"0.1"}
+{"match":{"lane":"main","call":1},"reply":{"text":"“Three rings bring her home.” Wren tugs the rope. [BELL 1]"}}
+{"match":{"lane":"main","call":2},"reply":{"text":"“Once. Two more and you’ll hear her whistle.”"}}
+{"match":{"lane":"main","call":3},"reply":{"text":"Ellis lifts a finger as the first note rolls across the water. “That’s one. She turns back for three.” [BELL 1]"}}
+{"match":{"lane":"main","call":4},"reply":{"text":"“Once.” Ellis makes a mark in the ledger. “Two more and she comes back for us.”"}}

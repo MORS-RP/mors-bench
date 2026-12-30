@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My reviews · MORS Creator Lab</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="stage.css" />
+    <link rel="stylesheet" href="lab.css" />
+    <link rel="stylesheet" href="participant.css" />
+    <link rel="stylesheet" href="dashboard.css" />
+    <link rel="stylesheet" href="reviews.css" />
+    <script defer src="dashboard-ui.js"></script>
+    <script defer src="reviews.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand"><img src="mark.svg" alt="" />MORS<span>Creator Lab</span></div>
+        <div class="member-links">
+          <span class="audience" id="audience">Jury dashboard</span
+          ><button id="leave" hidden>Sign out</button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero marquee">
+        <img class="art" src="coast.svg" alt="" />
+        <div class="hero-text">
+          <div class="kicker">Jury</div>
+          <h1 aria-label="My reviews">My <em>reviews</em></h1>
+          <p id="summary">Keep your blind reviews together and pick up where you left off.</p>
+          <div class="actions" id="tools" hidden>
+            <button class="primary" id="add">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Add invitation
+            </button>
+            <button id="access">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="4" y="10" width="16" height="11" rx="2" />
+                <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" /></svg
+              >Dashboard link
+            </button>
+          </div>
+        </div>
+      </section>
+      <div role="status" id="notice">Checking this browser…</div>
+      <section id="welcome" hidden>
+        <article class="panel">
+          <div class="tile blue">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6m-6 4h6m-6 4h3" /></svg>
+          </div>
+          <div>
+            <h2>Invited to judge?</h2>
+            <p>
+              Paste the private review link from your organizer. Add each contest once to track your progress
+              here.
+            </p>
+            <button id="import">Add invitation</button>
+          </div>
+        </article>
+        <article class="panel">
+          <div class="tile green">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M10 14 14 10m-5-2 2-2a5 5 0 0 1 7 7l-2 2m-3 1-2 2a5 5 0 0 1-7-7l2-2" />
+            </svg>
+          </div>
+          <div>
+            <h2>Returning to Creator Lab?</h2>
+            <p>Use your private dashboard link to restore your saved contests and continue reviewing.</p>
+            <button id="restore">Open dashboard</button>
+          </div>
+        </article>
+      </section>
+      <section class="panel" id="collection" hidden>
+        <div class="panel-head">
+          <h2>Review queue</h2>
+          <div class="actions">
+            <select id="status-filter" aria-label="Filter by status">
+              <option value="all">All reviews</option>
+              <option value="active">To do</option>
+              <option value="new">Not started</option>
+              <option value="progress">In progress</option>
+              <option value="ready">Ready to submit</option>
+              <option value="submitted">Submitted</option>
+              <option value="unavailable">Unavailable</option>
+            </select>
+            <button id="refresh" aria-label="Refresh reviews" title="Refresh reviews">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 5v6h-6M4 19v-6h6M20 10a8.5 8.5 0 0 0-16-3m0 7a8.5 8.5 0 0 0 16 3" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div id="list"></div>
+        <div id="empty" hidden>
+          <h3></h3>
+          <p></p>
+          <button id="reset">Clear filters</button>
+        </div>
+      </section>
+      <p class="privacy">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m12 3 8 3v5q0 6-8 10-8-4-8-10V6zM9 12l2 2 4-5" /></svg
+        ><span id="privacy"></span>
+      </p>
+    </main>
+    <template id="row">
+      <article class="submission">
+        <div class="entry">
+          <div class="tile">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
+          </div>
+          <div class="text">
+            <h3 dir="auto"></h3>
+            <div class="metadata"></div>
+          </div>
+        </div>
+        <span class="chip"></span>
+        <div class="meter">
+          <div class="counts"></div>
+          <progress aria-label="Review progress"></progress>
+          <div class="breakdown"></div>
+        </div>
+        <div class="controls">
+          <button class="primary open"></button>
+          <button class="mini remove" title="Remove from My reviews" aria-label="Remove from My reviews">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+            </svg>
+          </button>
+        </div>
+      </article>
+    </template>
+    <dialog id="prompt" aria-labelledby="heading">
+      <form>
+        <div class="dialog-head">
+          <h2 id="heading"></h2>
+          <button class="mini" type="button" aria-label="Close" id="cancel">✕</button>
+        </div>
+        <div class="dialog-body">
+          <p id="explain"></p>
+          <label id="link-field" class="field"
+            ><span></span
+            ><input id="link" autocomplete="off" type="password" maxlength="500" spellcheck="false"
+          /></label>
+          <div id="copy-tools" class="actions">
+            <button type="button" id="copy">Copy link</button><button type="button" id="show">Show</button>
+          </div>
+          <div class="error" role="alert" id="error" hidden></div>
+        </div>
+        <div class="form-actions">
+          <button type="button" id="dismiss">Cancel</button
+          ><button class="primary" type="submit" id="confirm"></button>
+        </div>
+      </form>
+    </dialog>
+    <footer class="wrap"><span>MORS Bench · Creator Lab</span><span>Blind jury review</span></footer>
+    <noscript>Enable JavaScript to open My reviews.</noscript>
+  </body>
+</html>

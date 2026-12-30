@@ -1,0 +1,185 @@
+/* Standalone MORS theme. Only use assets shipped with this package. */
+@font-face {
+  font-family: Nunito;
+  src: url('nunito.ttf') format('truetype');
+  font-weight: 200 1000;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --body: Nunito;
+  --hero-overlay: linear-gradient(90deg, #10213afa 0%, #10213af2 33%, #10213ab3 53%, transparent 85%);
+  --hero-mobile: linear-gradient(90deg, #10213af7, #10213aca 62%, #10213a66);
+  --hero-dots: #9cceff2e;
+  --paper: #09182c;
+  --low: #101f38;
+  --panel: #142944;
+  --raised: #203956;
+  --hero: #143258;
+  --line: #39556f;
+  --ink: #f5fbff;
+  --muted: #b6cadd;
+  --copy: #d7e6f4;
+  --accent: #9cceff;
+  --violet: #669bea;
+  --rose: #285dbf;
+  --primary-hover: #194b99;
+  --green: #88e6cb;
+  --amber: #ffce90;
+  --danger: #ffadb6;
+  --rim: 1px solid var(--line);
+  --shadow: 0 6px 26px #04122640;
+  --press: 0 2px 6px #0412263d;
+  --display: Nunito, system-ui, sans-serif;
+  --wash: linear-gradient(150deg, #18385d, #162e52 48%, #224872);
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 15px/1.55 Nunito, system-ui, sans-serif;
+}
+body { min-height: 100vh; }
+header { background: var(--low); border-bottom: 1px solid var(--line); }
+.brand {
+  display: inline-flex;
+  align-items: center;
+  font: 1000 19px/1 var(--display);
+  white-space: nowrap;
+  color: var(--ink);
+  gap: 7px;
+  flex-shrink: 0;
+}
+.brand :is(img, i) { width: 30px; height: 30px; border-radius: 50%; }
+.brand i { background: url('mark.svg') no-repeat center / contain; }
+.illustration {
+  position: absolute;
+  inset: 0;
+  background: url('coast.svg') no-repeat right bottom / cover;
+}
+.brand span {
+  font: 750 15px/1.25 var(--display);
+  margin-left: 6px;
+  padding-left: 13px;
+  border-left: 1px solid var(--line);
+}
+h1, h2 {
+  font-family: var(--display);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+h1 em { color: var(--accent); font-style: normal; }
+.hero, .cover { background: var(--wash); }
+.hero, .panel, :where(.card:not(.tile)), dialog {
+  border-radius: 16px;
+  border: var(--rim);
+  box-shadow: var(--shadow);
+}
+.panel, :where(.card:not(.tile)), dialog { background: var(--panel); }
+button, .button, .picker {
+  font-weight: 800;
+  border-radius: 9px;
+  box-shadow: var(--press);
+}
+button:not(:disabled):active, .button:active, .picker:active { translate: 0 1px; }
+input,
+textarea,
+select {
+  color-scheme: dark;
+}
+:is(input, textarea)::placeholder {
+  color: var(--muted);
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.kicker,
+.eyebrow,
+.tag {
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.kicker::before,
+.tag::before {
+  content: '◆';
+  margin-right: 0.7em;
+  color: var(--amber);
+}
+.badge,
+.pill,
+.chip,
+span#status {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 800;
+  border: 1px solid currentColor;
+}
+@media (max-width: 700px) {
+  .brand {
+    font-size: 15px;
+    gap: 3px;
+  }
+  .brand :is(img, i) {
+    width: 19px;
+    height: 19px;
+  }
+  .brand span {
+    margin-left: 6px;
+    padding-left: 9px;
+    font-size: 13px;
+  }
+  .hero {
+    box-shadow: var(--shadow);
+  }
+}
+@media (max-width: 380px) {
+  .brand {
+    font-size: 13px;
+  }
+  .brand :is(img, i) {
+    width: 16px;
+    height: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media print {
+  :root {
+    color-scheme: light;
+    --paper: white;
+    --low: white;
+    --panel: white;
+    --raised: #eceaf3;
+    --line: #aaa;
+    --ink: black;
+    --muted: #444;
+    --copy: #222;
+    --accent: #173c86;
+    --green: #07674f;
+    --amber: #874412;
+    --danger: #912030;
+    --wash: none;
+    --rim: 1px solid #999;
+    --shadow: none;
+  }
+  body,
+  header {
+    background: white;
+  }
+  h1 {
+    text-shadow: none;
+  }
+  .hero {
+    box-shadow: none;
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "format": "mors.bench.suite", "version": "0.1", "id": "ferry",
+  "models": [
+    { "id": "local", "api": "openai.chat", "base_url": "http://127.0.0.1:8642/v1",
+      "model": "bench-main", "context_tokens": 4096, "max_tokens": 120 }
+  ],
+  "seeds": [17],
+  "scenarios": [
+    {
+      "id": "crossing",
+      "mors": {
+        "preset": "keeper.mors.json",
+        "lorebooks": [{ "path": "harbor.mors.json", "binding": "harbor", "kind": "character" }],
+        "persona": { "name": "Rowan", "description": "Rowan repairs fishing nets." },
+        "trace": "redacted"
+      },
+      "turns": ["How can I get to Rose Island? Please ring the bell once.", "How many times has it rung? What happens if you ring it twice more?"]
+    }
+  ]
+}

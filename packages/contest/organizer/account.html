@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My profile · MORS Creator Lab</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/stage.css" />
+    <link rel="stylesheet" href="/lab.css" />
+    <link rel="stylesheet" href="/participant.css" />
+    <link rel="stylesheet" href="/dashboard.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand"><img src="/mark.svg" alt="" />MORS<span>Creator Lab</span></div>
+        <div class="member-links">
+          <a class="browse" href="/contests">All contests</a>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero marquee">
+        <img class="art" src="/coast.svg" alt="" />
+        <div class="hero-text">
+          <div class="kicker">Creator Lab</div>
+          <h1 aria-label="My profile">My <em>profile</em></h1>
+          <p id="summary">Open your saved contest entries, personal reports and blind reviews.</p>
+          <a class="button primary" href="/contests" id="start"
+            >Browse contests
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg
+          ></a>
+        </div>
+      </section>
+      <section id="welcome">
+        <article class="panel">
+          <div>
+            <h2>My entries</h2>
+            <p>Track submissions and download your reports when the results are ready.</p>
+            <a class="button primary" href="/me">My entries →</a>
+          </div>
+        </article>
+        <article class="panel">
+          <div>
+            <h2>My reviews</h2>
+            <p>Resume blind reviews and check which ballots you have submitted.</p>
+            <a class="button primary" href="{{reviews}}">My reviews →</a>
+          </div>
+        </article>
+      </section>
+      <p class="privacy">Use your private links to restore a dashboard in a different browser.
+        Anyone with a dashboard link can open its contents.</p>
+    </main>
+  </body>
+</html>

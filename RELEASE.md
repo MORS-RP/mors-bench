@@ -1,4 +1,29 @@
-# Endpoint release checklist
+# Creator Lab release checklist
+
+The root workspace stays private. The five packages below make up a Creator Lab release. The endpoint follows its own checklist at the end of this file. The contest package installs the other four through its dependencies. Consumers need only `@mors-rp/bench-contest` for the organizer.
+
+| Review order | Package | Version | Future Git tag |
+| --- | --- | --- | --- |
+| 1 | `@mors-rp/bench-runner` | 0.2.2 | `bench-runner-v0.2.2` |
+| 2 | `@mors-rp/bench-metrics` | 0.3.2 | `bench-metrics-v0.3.2` |
+| 3 | `@mors-rp/bench-report` | 0.5.0 | `bench-report-v0.5.0` |
+| 4 | `@mors-rp/bench-judge` | 0.9.0 | `bench-judge-v0.9.0` |
+| 5 | `@mors-rp/bench-contest` | 0.16.0 | `bench-contest-v0.16.0` |
+
+## Local preparation
+
+From a clean checkout with Node 24, npm 11.19.1, Bun 1.5.0, Git and tar, run `npm ci --ignore-scripts` and `npm run release:check`. The latter runs the Node and Bun suites, tests packed CLIs in a temporary project and compares each Creator Lab archive to its package metadata, tracked assets and compiler output. Review `artifacts/creator-lab/manifest.json` and `SHA256SUMS` alongside the five tarballs. Keep private captures, workspaces, credentials and host assets outside the release. Use DCO sign-off for every commit.
+
+For a local tag-matching check, run `node scripts/verify-lab-release.mjs bench-runner-v0.2.2`. It copies the selected package and checksum under `artifacts/bench-runner-v0.2.2`. This command never creates a tag or contacts npm. A tarball can also be inspected with `npm stage publish --dry-run --offline --access public --ignore-scripts ./artifacts/creator-lab/mors-rp-bench-runner-0.2.2.tgz`. This rehearsal does not check registry availability, credentials or provenance.
+
+## Staging after explicit release authorization
+
+1. Review the clean source and its history before sending it to the public repository. Verify that the target versions are still available and the internal dependency pins match. Use a granular `NPM_TOKEN` with scope permissions for these packages and no 2FA bypass. Keep it in the staging job's GitHub Actions secret. Configure npm to require human approval.
+2. An authorized push of one matching tag in public `MORS-RP/mors-bench` selects one package. Ordinary branches, pull requests and manual workflow runs cannot stage. Wait for checks on Node 22 and 24, the Bun suite, and the packed CLI tests. The staging job verifies the selected archive's SHA-256, then sends that exact file with provenance for [npm staged publishing](https://docs.npmjs.com/cli/v11/commands/npm-stage/). It has no approval step.
+3. Mysha reviews the staged archive, version, provenance and **CI** checksum on npm before approving with 2FA. Approval makes that version public. Check that the approved dependency installs before approving its dependents in the order above. If a candidate changes, update the version, dependency pins, lockfile and tag. Never move a release tag, force-push or approve a mismatched artifact.
+4. After the last approval, verify a fresh install with only the contest package, start `mors-creator-lab` and check the local catalog. Keep contest files and the host's connection key outside application builds.
+
+## Endpoint release checklist
 
 The local release candidate is `@mors-rp/bench-endpoint@0.1.0`. The workspace root stays private.
 

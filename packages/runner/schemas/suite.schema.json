@@ -1,0 +1,97 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:mors:bench:suite:0.1",
+  "title": "Local multi-turn benchmark suite",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "id", "models", "scenarios", "seeds"],
+  "properties": {
+    "format": { "const": "mors.bench.suite" },
+    "version": { "const": "0.1" },
+    "id": { "$ref": "#/definitions/id" },
+    "timeout_ms": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "seeds": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": { "type": "integer", "minimum": 0, "maximum": 2147483647 }
+    },
+    "models": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/model" } },
+    "scenarios": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/scenario" } }
+  },
+  "definitions": {
+    "id": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$" },
+    "text": { "type": "string", "pattern": "\\S" },
+    "model": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "api", "base_url", "model", "max_tokens"],
+      "properties": {
+        "id": { "$ref": "#/definitions/id" },
+        "api": { "enum": ["openai.chat", "ollama.chat"] },
+        "base_url": { "type": "string", "pattern": "^https?://(127\\.0\\.0\\.1|localhost|\\[::1\\])(:[0-9]+)?(/(api|v1))?/?$" },
+        "model": { "$ref": "#/definitions/text" },
+        "max_tokens": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "context_tokens": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "think": { "type": "boolean" },
+        "params": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "temperature": { "type": "number", "minimum": 0 },
+            "top_p": { "type": "number", "minimum": 0, "maximum": 1 },
+            "top_k": { "type": "integer", "minimum": 0 },
+            "min_p": { "type": "number", "minimum": 0, "maximum": 1 },
+            "repeat_penalty": { "type": "number", "minimum": 0 },
+            "stop": { "type": "array", "items": { "$ref": "#/definitions/text" } }
+          }
+        }
+      }
+    },
+    "mors": {
+      "type": "object", "additionalProperties": false, "required": ["preset"],
+      "properties": {
+        "preset": { "$ref": "#/definitions/text" },
+        "card": { "$ref": "#/definitions/text" },
+        "greeting": { "oneOf": [{ "const": false }, { "type": "integer", "minimum": 0 }] },
+        "include_card_book": { "type": "boolean" },
+        "trace": { "enum": ["redacted", "full"] },
+        "persona": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "name": { "$ref": "#/definitions/text" },
+            "description": { "type": "string" },
+            "pronouns": { "type": ["object", "null"], "additionalProperties": { "type": "string" } }
+          }
+        },
+        "selections": { "type": "object" },
+        "lorebooks": {
+          "type": "array", "items": {
+            "type": "object", "additionalProperties": false, "required": ["binding", "kind", "path"],
+            "properties": {
+              "binding": { "$ref": "#/definitions/id" },
+              "kind": { "enum": ["chat", "character", "persona", "global"] },
+              "rank": { "type": "integer", "minimum": 0 },
+              "path": { "$ref": "#/definitions/text" }
+            }
+          }
+        }
+      }
+    },
+    "scenario": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "turns"],
+      "properties": {
+        "id": { "$ref": "#/definitions/id" },
+        "mors": { "$ref": "#/definitions/mors" },
+        "initial_messages": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["role", "content"],
+            "properties": {
+              "role": { "enum": ["system", "user", "assistant"] },
+              "content": { "$ref": "#/definitions/text" }
+            }
+          }
+        },
+        "turns": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/text" } }
+      }
+    }
+  }
+}

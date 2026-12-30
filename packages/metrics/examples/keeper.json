@@ -1,0 +1,17 @@
+{
+  "format": "mors.bench.expectations",
+  "version": "0.1",
+  "suite_id": "keeper",
+  "checks": [
+    {
+      "scenario_id": "missed-ferry", "turn": 1,
+      "delivered": ["harbor/island"],
+      "state_after": { "chat.bells": 1 }
+    },
+    {
+      "scenario_id": "missed-ferry", "turn": 2,
+      "absent": ["harbor/island"],
+      "state_after": { "chat.bells": 1 }
+    }
+  ]
+}

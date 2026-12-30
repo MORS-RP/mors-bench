@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Participant · MORS Creator Lab</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/stage.css" />
+    <link rel="stylesheet" href="/lab.css" />
+    <link rel="stylesheet" href="/participant.css" />
+    <script defer src="/private-ui.js"></script>
+    <script defer src="/participant.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand"><img src="/mark.svg" alt="" />MORS<span>Creator Lab</span></div>
+        <div class="member-links">
+          <a class="audience browse" href="/contests">All contests</a
+          ><a href="/profile" class="browse">My profile</a>
+        </div>
+      </div>
+    </header>
+    <main class="wrap" id="main">
+      <section class="hero" id="hero" hidden>
+        <div class="hero-text">
+          <div class="kicker" id="phase">Contest submission</div>
+          <div class="headline"><h1 id="contest"></h1></div>
+          <span class="pill success" id="badge">Submissions open</span>
+        </div>
+        <img class="art" src="/coast.svg" alt="" />
+      </section>
+      <section class="panel" id="message" role="status">
+        <h2>Opening Creator Lab…</h2>
+        <p class="hint"></p>
+        <button id="retry" hidden>Try again</button>
+      </section>
+      <div class="grid" id="form-page" hidden>
+        <form class="panel" id="submission">
+          <fieldset id="fields">
+            <h2>Submit your entry</h2>
+            <div class="pair">
+              <label class="field"
+                >Entry title<input id="title" placeholder="Title of your work" maxlength="200" required
+              /></label>
+              <label class="field"
+                >Creator name · optional<input id="author" placeholder="Your name or alias" maxlength="200"
+              /></label>
+            </div>
+            <p class="hint">
+              Your title appears in the standings. Your name is visible to the organizer and in your private
+              report.
+            </p>
+            <div class="section-title">
+              <h3>Entry files</h3>
+              <span id="size">No files selected</span>
+            </div>
+            <p class="hint">
+              Choose a card, preset, lorebook or any combination. Each file can be up to 16 MiB, with 32 MiB
+              total.
+            </p>
+            <div id="uploads"></div>
+            <div class="actions">
+              <button type="button" class="subtle" id="more">+ Add another lorebook</button>
+            </div>
+            <div class="remember">
+              <label class="checkbox"
+                ><input type="checkbox" id="remember" checked />Save to My entries in this browser</label
+              >
+              <p class="hint">
+                Anyone using this browser profile can see saved entries and reports. On a shared computer,
+                uncheck this or sign out when done.
+              </p>
+            </div>
+            <div role="alert" class="error" id="error" hidden></div>
+            <div class="send-row">
+              <small>Files are locked after submission.</small
+              ><button class="primary" type="submit" id="send">Submit entry</button>
+            </div>
+          </fieldset>
+        </form>
+        <aside class="panel aside">
+          <h2>How it works</h2>
+          <ol class="steps">
+            <li>
+              <h3>Submit your files</h3>
+              <p>Creator Lab checks your files and adds your work to the contest.</p>
+            </li>
+            <li>
+              <h3>Save your private link</h3>
+              <p>Use it to check your entry while the models run and the jury reviews the replies.</p>
+            </li>
+            <li>
+              <h3>Get your report</h3>
+              <p>Once results are final, open your report here or download a copy.</p>
+            </li>
+          </ol>
+          <div class="note">
+            <h3>Blind review</h3>
+            <p>
+              Judges see the dialogue only. Leave identifying details out of text that might appear in
+              replies.
+            </p>
+          </div>
+        </aside>
+      </div>
+      <div class="grid" id="receipt" hidden>
+        <section class="panel">
+          <div class="panel-head">
+            <h2 id="entry-title"></h2>
+            <span class="chip success">Entry received</span>
+          </div>
+          <p class="hint" id="received"></p>
+          <div class="note" id="private">
+            <h3>Save your private link</h3>
+            <p>Anyone with this link can see your entry status and final report. Keep it private.</p>
+            <div class="actions">
+              <input
+                id="private-link"
+                type="password"
+                aria-label="Private entry link"
+                autocomplete="off"
+                readonly
+              /><button id="reveal" aria-controls="private-link" aria-pressed="false">Show</button
+              ><button id="copy">Copy link</button>
+            </div>
+            <p id="saved-note" role="status"></p>
+            <div class="actions">
+              <button id="add-saved" disabled>Add to My entries</button
+              ><a class="browse" href="/me">Go to My entries →</a>
+            </div>
+            <div class="error" role="alert" id="save-error" hidden></div>
+            <p class="hint">
+              Keep the private link to reopen this entry on another device.
+            </p>
+          </div>
+          <div id="ready" hidden>
+            <h3>Your personal report is ready</h3>
+            <div class="actions">
+              <button id="view" class="primary">Open report</button
+              ><button id="download">Download HTML</button>
+            </div>
+          </div>
+          <h3 class="section-title">Submitted files</h3>
+          <div id="saved"></div>
+          <div class="error" role="alert" id="status-error" hidden></div>
+        </section>
+        <aside class="panel aside">
+          <h2>Entry status</h2>
+          <ol class="steps" id="progress">
+            <li>Entry received</li>
+            <li>Model runs</li>
+            <li>Blind review</li>
+            <li>Report ready</li>
+          </ol>
+          <p id="status" role="status" class="hint"></p>
+          <button id="refresh" class="full">Refresh status</button>
+        </aside>
+      </div>
+    </main>
+    <dialog id="viewer" aria-label="Personal report">
+      <div class="dialog-head">
+        <h3>Personal report</h3>
+        <button id="close">Close report</button>
+      </div>
+      <iframe title="Personal report" sandbox="allow-scripts allow-modals"></iframe>
+    </dialog>
+    <footer class="wrap"><span>MORS Bench · Participant</span><span>Local session</span></footer>
+    <noscript>Enable JavaScript to submit your files and view your report.</noscript>
+  </body>
+</html>

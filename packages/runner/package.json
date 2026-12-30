@@ -1,0 +1,28 @@
+{
+  "name": "@mors-rp/bench-runner",
+  "version": "0.2.2",
+  "description": "Replay multi-turn scenarios against local chat models and save resumable transcripts",
+  "type": "module",
+  "license": "Apache-2.0",
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "engines": { "node": ">=22" },
+  "bin": { "mors-bench-runner": "dist/cli.js" },
+  "exports": {
+    ".": { "types": "./dist/runner.d.ts", "default": "./dist/runner.js" },
+    "./schemas/*": "./schemas/*"
+  },
+  "files": ["dist", "schemas", "examples", "LICENSE"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@mors-rp/engine": "0.2.3",
+    "ajv": "^8.20.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MORS-RP/mors-bench.git",
+    "directory": "packages/runner"
+  }
+}

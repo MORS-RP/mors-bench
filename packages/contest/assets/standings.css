@@ -1,0 +1,80 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.wrap{width:min(1160px,93%);margin:auto}
+.bar,.brand,.stats,.tools,.filters,footer{display:flex;align-items:center}
+.bar,.tools,footer{justify-content:space-between;gap:12px;flex-wrap:wrap}
+.bar{min-height:77px;padding:10px 0}
+button,input,select{font:inherit;font-weight:720;font-size:12px;min-width:0;background:var(--low);border:2px solid #000;padding:10px 14px;color:inherit}
+button,select{cursor:pointer;color:var(--accent)}
+button:hover,select:hover{border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.hero{margin:30px 0 22px;display:grid;grid-template-columns:1.55fr 1fr;position:relative;overflow:hidden}
+.hero>div:first-child{padding:34px 0 34px 38px;z-index:1}
+h1,h2,p{margin:0}
+h1{font-size:clamp(30px,3.8vw,46px);line-height:1.12;margin:8px 0 28px}
+h2{font-size:21px}
+.stats{gap:15px clamp(22px,3.6vw,48px);font-size:14px;color:var(--muted);flex-wrap:wrap}
+.stats strong{display:block;color:var(--ink);font-size:24px;font-weight:850;line-height:1.2}
+.card{padding:25px 28px}
+.filters{gap:10px}
+input{width:193px}
+select{max-width:230px}
+table{width:100%;border-collapse:collapse;text-align:center;margin:20px 0 13px}
+thead th{padding:13px 7px;background:var(--raised);color:var(--muted);font-size:13px;font-weight:780}
+thead th:nth-child(2),tbody th{text-align:left}
+tbody th{width:23%}
+tbody th strong{font-size:17px;font-weight:830}
+tbody th small{display:block;color:var(--muted);font-weight:480}
+tbody td,tbody th{padding:17px 7px;border-bottom:1px solid var(--line)}
+td{font-weight:750}
+.rank span{display:inline-grid;place-items:center;min-width:34px;min-height:34px;background:var(--raised);color:var(--accent);font-weight:880}
+.score{width:13%;color:var(--accent)}
+.score b{font-size:19px;font-weight:880}
+.score span,.score i{display:block;height:6px}
+.score span{width:85%;margin:4px auto;background:var(--raised)}
+.score i{background:var(--accent)}
+.gap{color:var(--amber)}
+.note,.hint,footer{font-size:14px;color:var(--muted)}
+.hint,.method p{margin-top:10px}
+#empty{padding:25px 0}
+.method{margin:27px 0;padding:0 10px;max-width:880px}
+.method h2{font-size:20px}
+footer{padding:18px 0 32px;border-top:1px solid var(--line)}
+aside{background:#3b2b15;color:var(--amber);padding:16px 21px;margin:0 0 22px}
+@media screen and (max-width:920px){
+  .hero{grid-template-columns:1.6fr 1fr}
+  table,tbody,tbody th{display:block}
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  tbody tr{display:grid;grid-template-columns:40px 1fr 78px;align-items:center;border-top:1px solid var(--line);margin-top:16px;padding-top:10px}
+  tbody td,tbody th{border:0;width:auto;padding:6px}
+  td[data-label]{grid-column:1/-1;display:flex;justify-content:space-between;padding:4px 8px}
+  td[data-label]::before{content:attr(data-label);font-weight:480;color:var(--muted)}
+  .score{width:auto}
+}
+@media screen and (max-width:710px){
+  .hero{display:flex;flex-direction:column;margin:17px 0}
+  .hero>div:first-child{padding:23px 20px 10px}.brand span{margin-left:8px;padding-left:8px}
+  .bar{min-height:60px}
+  .stats{display:grid;grid-template-columns:1fr 1fr}
+  .stats strong{font-size:21px}
+  .filters{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  button,input,select{font-size:13px;padding:9px}
+  input,select{width:100%;max-width:none}
+  .card{padding:18px}
+}
+@media print{
+  body{font-size:12px;print-color-adjust:exact}
+  .wrap{width:100%}.filters,button,.art{display:none}
+  .hero{display:block;margin:10px auto}.hero>div:first-child{padding:18px}
+  .card{padding:12px}h1{font-size:28px}.stats strong{font-size:18px}
+  .rank span{background:none;min-width:0}
+  tbody th strong,thead th,.score b{font-size:12px}
+  tbody tr{break-inside:avoid}
+}
+
+.art{position:relative;min-height:180px}
+.rank span{border:1px solid currentColor}
+tbody tr:hover{background:var(--raised)}
+@media screen and (max-width:710px){.art{min-height:124px}}
+@media print{.rank span,aside{background:none}}

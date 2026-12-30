@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My entries · MORS Creator Lab</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/stage.css" />
+    <link rel="stylesheet" href="/lab.css" />
+    <link rel="stylesheet" href="/participant.css" />
+    <link rel="stylesheet" href="/dashboard.css" />
+    <script defer src="/private-ui.js"></script>
+    <script defer src="/dashboard-ui.js"></script>
+    <script defer src="/dashboard.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand"><img src="/mark.svg" alt="" />MORS<span>Creator Lab</span></div>
+        <div class="member-links">
+          <a class="browse" href="/contests">All contests</a><button id="leave" hidden>Sign out</button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero marquee">
+        <img class="art" src="/coast.svg" alt="" />
+        <div class="hero-text">
+          <div class="kicker">Participant</div>
+          <h1 aria-label="My entries">My <em>entries</em></h1>
+          <p id="summary">Track your submissions across contests and read your personal reports.</p>
+          <div class="actions" id="tools" hidden>
+            <button class="primary" id="add">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Add entry link
+            </button>
+            <button id="access">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="4" y="10" width="16" height="11" rx="2" />
+                <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" /></svg
+              >Dashboard link
+            </button>
+          </div>
+          <a class="button primary" href="/contests" id="start" hidden
+            >Browse contests
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg
+          ></a>
+        </div>
+      </section>
+      <div role="status" id="notice">Checking this browser…</div>
+      <p class="privacy import-note">
+        <a class="browse" href="/profile">My profile →</a>
+        <span>Keep your dashboard link private. It opens your saved entries on another browser.</span>
+      </p>
+      <section id="welcome" hidden>
+        <article class="panel">
+          <div class="tile blue">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6m-6 4h6m-6 4h3" /></svg>
+          </div>
+          <div>
+            <h2>Already submitted?</h2>
+            <p>
+              Add a private entry link from your confirmation page. You can save entries from different
+              contests together.
+            </p>
+            <button id="import">Add entry link</button>
+          </div>
+        </article>
+        <article class="panel">
+          <div class="tile green">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M10 14 14 10m-5-2 2-2a5 5 0 0 1 7 7l-2 2m-3 1-2 2a5 5 0 0 1-7-7l2-2" />
+            </svg>
+          </div>
+          <div>
+            <h2>Returning to Creator Lab?</h2>
+            <p>
+              Open your saved dashboard with its private link to see all your entries and available reports on
+              this computer.
+            </p>
+            <button id="restore">Open dashboard</button>
+          </div>
+        </article>
+      </section>
+      <section class="panel" id="collection" hidden>
+        <div class="panel-head">
+          <h2>Submissions</h2>
+          <div class="actions">
+            <select id="contest-filter" aria-label="Filter by contest"></select>
+            <select id="status-filter" aria-label="Filter by status">
+              <option value="all">All statuses</option>
+              <option value="draft">Entry received</option>
+              <option value="running">Model runs</option>
+              <option value="paused">Run paused</option>
+              <option value="review">Blind review</option>
+              <option value="final">Report ready</option>
+              <option value="unavailable">Unavailable</option>
+            </select>
+            <button id="refresh" aria-label="Refresh entries" title="Refresh entries">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 5v6h-6M4 19v-6h6M20 10a8.5 8.5 0 0 0-16-3m0 7a8.5 8.5 0 0 0 16 3" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div id="list"></div>
+        <div id="empty" hidden>
+          <h3></h3>
+          <p></p>
+          <button id="reset">Clear filters</button>
+        </div>
+      </section>
+      <p class="privacy">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m12 3 8 3v5q0 6-8 10-8-4-8-10V6zM9 12l2 2 4-5" /></svg
+        ><span id="privacy"></span>
+      </p>
+    </main>
+    <template id="row">
+      <article class="submission">
+        <div class="entry">
+          <div class="tile">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
+          </div>
+          <div class="text">
+            <h3 dir="auto"></h3>
+            <div class="metadata"><span class="contest"></span><time></time></div>
+            <details>
+              <summary></summary>
+              <ul></ul>
+            </details>
+          </div>
+        </div>
+        <div class="stage">
+          <span class="chip"></span>
+          <div class="track" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="controls">
+          <button class="primary open">Open report</button>
+          <button class="get" title="Download HTML" aria-label="Download HTML">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" /></svg>
+          </button>
+          <button class="mini remove" title="Remove from My entries" aria-label="Remove from My entries">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+            </svg>
+          </button>
+        </div>
+      </article>
+    </template>
+    <dialog id="prompt" aria-labelledby="heading">
+      <form>
+        <div class="dialog-head">
+          <h2 id="heading"></h2>
+          <button class="mini" type="button" aria-label="Close" id="cancel">✕</button>
+        </div>
+        <div class="dialog-body">
+          <p id="explain"></p>
+          <label id="link-field" class="field"
+            ><span></span
+            ><input id="link" autocomplete="off" type="password" maxlength="500" spellcheck="false"
+          /></label>
+          <div id="copy-tools" class="actions">
+            <button type="button" id="copy">Copy link</button><button type="button" id="show">Show</button>
+          </div>
+          <div class="error" role="alert" id="error" hidden></div>
+        </div>
+        <div class="form-actions">
+          <button type="button" id="dismiss">Cancel</button
+          ><button class="primary" type="submit" id="confirm"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="viewer" aria-label="Personal report">
+      <div class="dialog-head">
+        <h3>Personal report</h3>
+        <button id="close">Close report</button>
+      </div>
+      <iframe title="Personal report" sandbox="allow-scripts allow-modals"></iframe>
+    </dialog>
+    <footer class="wrap">
+      <span>MORS Bench · Creator Lab</span><span>Local participant dashboard</span>
+    </footer>
+    <noscript>Enable JavaScript to open My entries.</noscript>
+  </body>
+</html>

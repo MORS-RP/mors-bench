@@ -1,0 +1,14 @@
+{
+  "format":"mors.preset","version":"0.1","id":"lab.neutral","name":"Creator Lab · Neutral",
+  "blocks":[
+    {"id":"main","content":"Play {{ char }}. Respond to the current situation in character. Leave the player's actions and thoughts to {{ user }}."},
+    {"id":"before","source":{"from":"lore","anchor":"before_character"}},
+    {"id":"character","source":{"from":"card.description"}},
+    {"id":"personality","source":{"from":"card.personality"}},
+    {"id":"scenario","source":{"from":"card.scenario"}},
+    {"id":"player","source":{"from":"persona.description"}},
+    {"id":"after","source":{"from":"lore","anchor":"after_character"}},
+    {"id":"examples","source":{"from":"examples"}},
+    {"id":"history","source":{"from":"history"}}
+  ]
+}

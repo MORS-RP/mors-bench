@@ -1,0 +1,10 @@
+{
+  "format": "mors.bench.contest", "version": "0.1",
+  "title": "The Last Ferry",
+  "suite": "suite.json", "expectations": "checks.json",
+  "judges": 2, "min_reviews": 1,
+  "entries": [
+    { "id": "entry-01", "title": "The Brass Key", "author": "Demo author A", "mors": { "card": "key.json" } },
+    { "id": "entry-02", "title": "The Tide Ledger", "author": "Demo author B", "mors": { "card": "ledger.json" } }
+  ]
+}

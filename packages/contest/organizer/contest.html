@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Contest · MORS Creator Lab</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/stage.css" />
+    <link rel="stylesheet" href="/lab.css" />
+    <link rel="stylesheet" href="/contest.css" />
+    <script defer src="/public-ui.js"></script>
+    <script defer src="/contest.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand"><img src="/mark.svg" alt="" />MORS<span>Creator Lab</span></div>
+        <div class="actions">
+          <a class="browse" href="/contests">All contests</a><a class="browse" href="/profile">My profile</a
+          ><a href="#about">Overview</a><a href="#rules">Rules</a>
+          <button id="copy" aria-label="Copy contest link">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 15l6-6m-5-2 2-2a5 5 0 0 1 7 7l-2 2m-3 3-2 2a5 5 0 0 1-7-7l2-2" /></svg
+            ><span>Copy link</span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <div id="notice" role="status" class="panel">
+        <h2>Opening contest…</h2>
+        <p></p>
+        <button hidden id="retry">Try again</button>
+      </div>
+      <div id="content" hidden>
+        <section class="hero">
+          <img class="art" id="cover" alt="" src="/coast.svg" />
+          <div class="hero-text">
+            <div class="status-line">
+              <span class="kicker">Creator contest</span><span class="pill" id="phase" role="status"></span>
+            </div>
+            <h1 id="title"></h1>
+            <p id="subtitle"></p>
+            <a id="action" class="button primary" hidden
+              ><span></span
+              ><svg
+                aria-hidden="true"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M4 12h16m-7-7 7 7-7 7" /></svg
+            ></a>
+          </div>
+        </section>
+        <section id="results" hidden aria-labelledby="winner-heading">
+          <h2 id="winner-heading">Winners</h2>
+          <div id="winners"></div>
+          <section class="panel standings">
+            <div class="panel-head">
+              <h2>Final standings</h2>
+              <small id="count"></small>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Place</th>
+                  <th>Entry</th>
+                  <th>Voice</th>
+                  <th>Prose</th>
+                  <th>Continuity</th>
+                  <th>Agency</th>
+                  <th>Score</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+            <p class="hint">Scores are out of 5. Equal scores share a place.</p>
+          </section>
+        </section>
+        <div class="grid">
+          <article class="panel overview">
+            <section id="about">
+              <h2>About the contest</h2>
+              <p id="description" dir="auto"></p>
+            </section>
+            <section id="rules">
+              <h2>Contest rules</h2>
+              <ol id="rule-list"></ol>
+            </section>
+            <details>
+              <summary>How are entries scored?</summary>
+              <p>
+                Judges rate character voice, prose, continuity and player agency from 1 to 5. Each criterion
+                and each rated reply carries equal weight. Skipped replies don't lower the score.
+              </p>
+            </details>
+          </article>
+          <aside class="panel aside">
+            <h2>Key dates</h2>
+            <ol id="dates"></ol>
+            <p id="zone" class="hint"></p>
+          </aside>
+        </div>
+      </div>
+    </main>
+    <footer class="wrap"><span>MORS Bench · Creator Lab</span><span>Local contest page</span></footer>
+    <noscript>Enable JavaScript to see the contest details.</noscript>
+  </body>
+</html>

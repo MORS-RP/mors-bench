@@ -5,13 +5,26 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces",
-    "test": "npm run build && node --test packages/endpoint/test/*.test.mjs",
-    "test:bun": "npm run build && bun test packages/endpoint/test",
+    "build": "npm run build -w @mors-rp/bench-endpoint -w @mors-rp/bench-runner -w @mors-rp/bench-metrics -w @mors-rp/bench-report -w @mors-rp/bench-judge -w @mors-rp/bench-contest",
+    "test": "npm run build && node --test packages/endpoint/test/*.test.mjs packages/runner/test/*.test.mjs packages/metrics/test/*.test.mjs packages/report/test/*.test.mjs packages/judge/test/*.test.mjs packages/contest/test/*.test.mjs",
+    "test:bun": "npm run build && bun test packages/endpoint/test packages/runner/test packages/metrics/test packages/report/test packages/judge/test packages/contest/test",
     "serve": "node packages/endpoint/dist/cli.js serve",
     "inspect": "node packages/endpoint/dist/cli.js inspect",
     "pack:endpoint": "mkdir -p artifacts && npm pack --workspace @mors-rp/bench-endpoint --pack-destination ./artifacts",
-    "test:package": "npm run pack:endpoint && node scripts/test-package.mjs"
+    "test:package": "npm run build && mkdir -p artifacts && npm pack --workspaces --ignore-scripts --pack-destination ./artifacts && node scripts/test-package.mjs && node scripts/verify-lab-release.mjs",
+    "runner": "node packages/runner/dist/cli.js",
+    "pack:runner": "mkdir -p artifacts && npm pack --workspace @mors-rp/bench-runner --pack-destination ./artifacts",
+    "metrics": "node packages/metrics/dist/cli.js",
+    "pack:metrics": "npm run build -w @mors-rp/bench-runner && mkdir -p artifacts && npm pack --workspace @mors-rp/bench-metrics --pack-destination ./artifacts",
+    "report": "node packages/report/dist/cli.js",
+    "pack:report": "npm run build -w @mors-rp/bench-runner -w @mors-rp/bench-metrics && mkdir -p artifacts && npm pack --workspace @mors-rp/bench-report --pack-destination ./artifacts",
+    "judge": "node packages/judge/dist/cli.js",
+    "pack:judge": "npm run build -w @mors-rp/bench-runner -w @mors-rp/bench-metrics -w @mors-rp/bench-report && mkdir -p artifacts && npm pack --workspace @mors-rp/bench-judge --pack-destination ./artifacts",
+    "contest": "node packages/contest/dist/cli.js",
+    "lab": "node packages/contest/dist/lab.js",
+    "lab:launcher": "node scripts/install-lab-launcher.mjs",
+    "pack:contest": "npm run build -w @mors-rp/bench-runner -w @mors-rp/bench-metrics -w @mors-rp/bench-report -w @mors-rp/bench-judge && mkdir -p artifacts && npm pack --workspace @mors-rp/bench-contest --pack-destination ./artifacts",
+    "release:check": "npm test && npm run test:bun && npm run test:package"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "1.25.0",

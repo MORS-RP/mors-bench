@@ -1,0 +1,263 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { cpSync, existsSync, readFileSync, statSync, writeFileSync, renameSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { bench, header } from '../../endpoint/test/helpers.mjs';
+import { planContest, runContest, finishContest } from '../dist/contest.js';
+
+const txt = (f) => readFileSync(f, 'utf8');
+const read = (f) => JSON.parse(txt(f));
+const write = (f, v) => writeFileSync(f, JSON.stringify(v));
+const fixture = fileURLToPath(new URL('../examples/', import.meta.url));
+function setup(fn) {
+  return async () =>
+    bench(
+      { script: [header, { match: {}, repeat: true, reply: { text: 'Private model text. [BELL 1]' } }] },
+      async ({ base, dir, captures }) => {
+        const folder = join(dir, 'assets');
+        cpSync(fixture, folder, { recursive: true });
+        const file = join(dir, 'contest.json');
+        const manifest = read(join(folder, 'contest.json'));
+        manifest.suite = 'assets/suite.json';
+        manifest.expectations = 'assets/checks.json';
+        for (const e of manifest.entries) e.mors.card = 'assets/' + e.mors.card;
+        const suiteFile = join(folder, 'suite.json');
+        const suite = read(suiteFile);
+        suite.models[0].base_url = base;
+        const save = () => {
+          write(file, manifest);
+          write(suiteFile, suite);
+        };
+        save();
+        const out = join(dir, 'round');
+        const review = join(out, 'review');
+        const finish = join(dir, 'final');
+        const key = () => read(join(review, 'private.judge-key.json'));
+        const submit = (n, rate, comment = () => '', name = n + '.ballot.json') => {
+          const packet = key().packets[n];
+          const items = packet.items.map(({ token, line }) => {
+            const value = rate(line);
+            return {
+              token,
+              scores:
+                value === null ? null : { voice: value, agency: value, continuity: value, prose: value },
+              comment: value === null ? '' : comment(line),
+            };
+          });
+          write(join(review, 'returned', name), {
+            format: 'mors.bench.ballot',
+            version: '0.1',
+            packet: packet.id,
+            items,
+          });
+        };
+        await fn({ file, manifest, save, suite, out, review, finish, key, submit, folder, captures });
+      },
+    );
+}
+
+test(
+  'plan validates every entry and shared check before inference',
+  setup(async ({ file, manifest, save, suite, out, folder, captures }) => {
+    const [a, b] = manifest.entries;
+    assert.equal((await planContest(file)).turns, 4);
+    b.id = a.id.toUpperCase();
+    save();
+    await assert.rejects(runContest(file, { out }), /Duplicate/);
+    b.id = '../escape';
+    save();
+    await assert.rejects(planContest(file), /manifest/);
+    b.id = 'safe';
+    b.mors.models = [];
+    save();
+    await assert.rejects(planContest(file), /manifest/);
+    delete b.mors.models;
+    manifest.min_reviews = 3;
+    save();
+    await assert.rejects(planContest(file), /panel/);
+    manifest.min_reviews = 1;
+    b.mors.card = 'assets/missing';
+    save();
+    await assert.rejects(runContest(file, { out }), /Scenario/);
+    assert.equal(existsSync(out), false);
+    b.mors = {
+      preset: 'assets/keeper.mors.json',
+      card: 'assets/ledger.json',
+      lorebooks: [{ path: 'assets/harbor.mors.json', kind: 'character', binding: 'harbor' }],
+    };
+    suite.seeds.push(21);
+    suite.models.push({ ...suite.models[0], id: 'second' });
+    suite.scenarios.push({ ...suite.scenarios[0], id: 'second' });
+    save();
+    assert.deepEqual(await planContest(file), {
+      turns: 32,
+      conversations: 16,
+      judges: 2,
+      entries: 2,
+      models: 2,
+      replies_per_sheet: 32,
+      min_reviews: 1,
+    });
+    const checks = read(join(folder, 'checks.json'));
+    checks.checks[0].turn = 99;
+    write(join(folder, 'checks.json'), checks);
+    await assert.rejects(planContest(file), /scenario turn/);
+    assert.equal(captures().length, 0);
+  }),
+);
+
+test(
+  'interruption withholds sheets, resumes only missing turns and freezes the roster',
+  setup(async ({ file, manifest, save, out, review, captures }) => {
+    const stop = new AbortController();
+    const first = await runContest(file, { out, signal: stop.signal, onTurn: () => stop.abort() });
+    assert.equal(first.sheets, 0);
+    assert.equal(first.summary.successful_turns, 1);
+    assert.ok(!existsSync(review));
+    manifest.title = 'Changed';
+    save();
+    await assert.rejects(runContest(file, { out, resume: true }), /changed/);
+    manifest.title = 'The Last Ferry';
+    save();
+    assert.equal((await runContest(file, { out, resume: true })).sheets, 2);
+    assert.equal(captures().length, 4);
+    await assert.rejects(runContest(file, { out, resume: true }), /issued/);
+    await assert.rejects(runContest(file, { out }), /EEXIST/);
+    assert.equal(readdirSync(join(review, 'sheets')).length, 2);
+    const sheet = txt(join(review, 'sheets/sheet-001.judge.html'));
+    assert.match(sheet, /Blind review/);
+    assert.match(sheet, /Private model text/);
+    assert.doesNotMatch(
+      sheet,
+      /Demo author|The Last Ferry|The Brass Key|entry-01|entry-1\.scene|chat\.bells|bench-main|127\.0\.0\.1/,
+    );
+  }),
+);
+
+test(
+  'empty, draft, duplicate and incomplete panels cannot award places',
+  setup(async ({ file, out, finish, review, submit }) => {
+    await runContest(file, { out });
+    const preview = finish + '-preview';
+    assert.equal((await finishContest(out, { out: preview, preview: true })).below_minimum, 4);
+    assert.equal(read(join(preview, 'gaps.contest-private.json')).length, 4);
+    assert.ok(
+      read(join(preview, 'results.standings.json')).entries.every((e) => e.score === null && e.rank === null),
+    );
+    assert.match(txt(join(preview, 'reports/entry-01.report.html')), /Awaiting ratings/);
+    await assert.rejects(finishContest(out, { out: finish }), /Received 0/);
+    submit(0, () => 4);
+    await assert.rejects(finishContest(out, { out: finish }), /Received 1/);
+    const partial = finish + '-partial';
+    await finishContest(out, { out: partial, preview: true });
+    assert.ok(
+      read(join(partial, 'results.standings.json')).entries.every((e) => e.score === 4 && e.rank === null),
+    );
+    submit(
+      0,
+      () => 2,
+      () => '',
+      'copy.ballot.json',
+    );
+    await assert.rejects(finishContest(out, { out: finish }), /Duplicate/);
+    renameSync(join(review, 'returned/copy.ballot.json'), join(review, 'returned/vote.draft.json'));
+    await assert.rejects(finishContest(out, { out: finish }), /Only completed/);
+    assert.equal(existsSync(finish), false);
+  }),
+);
+
+test(
+  'minimum ratings apply per reply, skips never become zeros',
+  setup(async ({ file, out, finish, submit, manifest, save }) => {
+    manifest.min_reviews = 2;
+    save();
+    await runContest(file, { out });
+    submit(0, () => 4);
+    submit(1, (line) => (line === 3 ? null : 2));
+    await assert.rejects(finishContest(out, { out: finish }), /below the review minimum/);
+    const preview = finish + '-preview';
+    const info = await finishContest(out, { out: preview, preview: true });
+    assert.equal(info.below_minimum, 1);
+    assert.equal(read(join(preview, 'gaps.contest-private.json'))[0].line, 3);
+    assert.equal(read(join(preview, 'results.standings.json')).entries[0].score, 3.5);
+    submit(1, () => 2);
+    await finishContest(out, { out: finish });
+    assert.deepEqual(
+      read(join(finish, 'results.standings.json')).entries.map((r) => r.score),
+      [3, 3],
+    );
+  }),
+);
+
+test(
+  'same rounded score shares a place, checks stay separate, reports isolate private comments',
+  setup(async ({ file, manifest, save, out, finish, submit, folder, suite }) => {
+    manifest.entries.push({
+      ...manifest.entries[0],
+      id: 'entry-03',
+      title: '<script>bad()</script>',
+      author: 'Third author',
+    });
+    suite.models.push({ ...suite.models[0], id: 'other' });
+    save();
+    await runContest(file, { out });
+    renameSync(folder, folder + '-archived');
+    const rate = (line) => [1, 5, 4, 4, 2, 2][(line - 2) % 6];
+    const comments = (line) =>
+      ['Alpha note <img>', 'Beta note', 'Other note'][Math.floor(((line - 2) % 6) / 2)];
+    submit(0, rate, comments);
+    submit(1, (line) => (rate(line) === 5 ? null : rate(line) === 1 ? 5 : rate(line)));
+    await finishContest(out, { out: finish });
+    const result = read(join(finish, 'results.standings.json'));
+    assert.deepEqual(
+      result.entries.map((e) => e.rank),
+      [1, 1, 3],
+    );
+    assert.deepEqual(
+      result.entries.map((e) => e.score),
+      [4, 4, 2],
+    );
+    assert.equal(result.entries[0].models.length, 2);
+    assert.equal(result.entries[0].models[1].score, 4);
+    assert.equal(result.entries[0].technical.planned, 8);
+    assert.equal(result.entries[0].ratings, 6);
+    const html = txt(join(finish, 'results.standings.html'));
+    assert.match(html, /&lt;script&gt;bad/);
+    assert.doesNotMatch(
+      html + JSON.stringify(result),
+      /Demo author|Third author|Alpha note|Beta note|Other note|Private model text|127\.0\.0\.1|source_digest|\.ballot|chat\.bells|[а-яА-Я]/,
+    );
+    assert.ok(!html.includes('<script>bad()'));
+    const personal = join(finish, 'reports/entry-01.report.html');
+    const report = txt(personal);
+    assert.match(report, /Place 1 of 3/);
+    assert.match(report, /Jury score · 4\.00/);
+    assert.match(report, /Alpha note &lt;img&gt;/);
+    assert.doesNotMatch(
+      report,
+      /Beta note|Other note|Demo author B|entry-2\.scene|The Tide Ledger|Private model text|[а-яА-Я]/,
+    );
+    assert.equal(statSync(personal).mode & 0o777, 0o600);
+    await assert.rejects(finishContest(out, { out: finish }), /EEXIST/);
+  }),
+);
+
+test(
+  'mismatched plan, key and changed responses are rejected before writing outputs',
+  setup(async ({ file, out, finish, review, submit }) => {
+    await runContest(file, { out });
+    submit(0, () => 4);
+    submit(1, () => 5);
+    for (const f of [join(out, 'plan.contest-private.json'), join(review, 'private.judge-key.json')]) {
+      const data = read(f);
+      write(f, { ...data, extra: true });
+      await assert.rejects(finishContest(out, { out: finish }), /changed/);
+      write(f, data);
+    }
+    const journal = join(out, 'run.jsonl');
+    writeFileSync(journal, txt(journal).replaceAll('Private model text', 'Different model text'));
+    await assert.rejects(finishContest(out, { out: finish }), /changed/);
+    assert.equal(existsSync(finish), false);
+  }),
+);

@@ -1,0 +1,15 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": { "name": "The island crossing" },
+  "scan": { "depth": 1, "sources": ["chat"] },
+  "entries": [
+    {
+      "id": "island",
+      "title": "Rose Island",
+      "content": "The Rose Island ferry returns only when the bell rings three times.",
+      "activation": { "mode": "triggered", "triggers": [{ "type": "keyword", "keys": ["Rose Island"] }] },
+      "placement": { "slot": "after_character" }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+[
+  {
+    "id": "keeper",
+    "author": "MORS Bench",
+    "title": "The Lighthouse Keeper",
+    "scenarios": ["missed-ferry"]
+  }
+]

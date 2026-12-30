@@ -1,0 +1,29 @@
+{
+  "name": "@mors-rp/bench-contest",
+  "version": "0.16.0",
+  "description": "Run a local MORS Creator Lab contest and build offline standings and personal reports",
+  "type": "module",
+  "license": "Apache-2.0",
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "engines": { "node": ">=22" },
+  "bin": { "mors-bench-contest": "dist/cli.js", "mors-creator-lab": "dist/lab.js" },
+  "exports": {
+    ".": { "types": "./dist/contest.d.ts", "default": "./dist/contest.js" },
+    "./lab": { "types": "./dist/server.d.ts", "default": "./dist/server.js" },
+    "./schemas/*": "./schemas/*"
+  },
+  "files": ["dist", "setup-key.mjs", "assets", "organizer", "schemas", "examples", "LICENSE"],
+  "scripts": { "build": "tsc -p tsconfig.json", "prepack": "npm run build" },
+  "dependencies": {
+    "@mors-rp/bench-runner": "0.2.2",
+    "@mors-rp/bench-metrics": "0.3.2",
+    "@mors-rp/bench-report": "0.5.0",
+    "@mors-rp/bench-judge": "0.9.0",
+    "ajv": "^8.20.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MORS-RP/mors-bench.git",
+    "directory": "packages/contest"
+  }
+}

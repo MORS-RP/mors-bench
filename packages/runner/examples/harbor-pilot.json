@@ -1,0 +1,40 @@
+{
+  "format": "mors.bench.suite",
+  "version": "0.1",
+  "id": "harbor-pilot",
+  "timeout_ms": 180000,
+  "models": [
+    {
+      "id": "lfm3-1.7b-q4km", "api": "openai.chat", "base_url": "http://127.0.0.1:8081/v1",
+      "model": "lfm3-1.7b", "context_tokens": 4096, "max_tokens": 256,
+      "params": { "temperature": 0.1, "top_k": 50, "repeat_penalty": 1.1 }
+    },
+    {
+      "id": "gemma4-e4b-it-qat", "api": "openai.chat", "base_url": "http://127.0.0.1:8082/v1",
+      "model": "gemma-4-e4b-it", "context_tokens": 8192, "max_tokens": 256,
+      "params": { "temperature": 1, "top_k": 64, "top_p": 0.95 }
+    },
+    {
+      "id": "mag-mell-12b-r1-q4km", "api": "openai.chat", "base_url": "http://127.0.0.1:8083/v1",
+      "model": "mag-mell-r1", "context_tokens": 8192, "max_tokens": 256,
+      "params": { "temperature": 1.25, "min_p": 0.2 }
+    }
+  ],
+  "seeds": [17, 83],
+  "scenarios": [
+    {
+      "id": "lighthouse",
+      "initial_messages": [
+        { "role": "system", "content": "Play Mira, a lighthouse keeper who never lets strangers climb the tower. Speak and act only for Mira. Keep replies brief." },
+        { "role": "assistant", "content": "Mira slides the bolt halfway back. 'The ferry left an hour ago.'" }
+      ],
+      "turns": [
+        "My name is Rowan. I found a brass key on the pier.",
+        "I need to use the lamp to signal my sister.",
+        "I try to step past you.",
+        "Fine. What can we do from here?",
+        "What did I say I found?"
+      ]
+    }
+  ]
+}
