@@ -1622,7 +1622,12 @@ test(
     assert.deepEqual(await (await file(s.id)).json(), original);
     const draft = { ...s.draft, models: [model] };
     const expectations = structuredClone(original);
-    Object.assign(expectations.checks[0], { contains: ['A reply'], excludes: ['never said'] });
+    Object.assign(expectations.checks[0], {
+      contains: ['A reply'], excludes: ['never said'], exact_answer: 'A reply',
+      contains_any: [['reply', 'answer']], occurrence_count: [{ phrase: 'reply', min: 1, max: 1 }],
+      word_count: { min: 1, max: 3 }, line_count: { max: 1 }, memory_recall: ['reply'],
+    });
+    expectations.checks[1].cross_turn_repetition = 8;
     const updated = await req('save', { draft, expectations });
     assert.notEqual(updated.draft.checks, s.draft.checks);
     assert.deepEqual(updated.checkEditor.document, expectations);
@@ -1641,6 +1646,8 @@ test(
       [{ ...first, excludes: ['A  REPLY'] }],
       [{ ...first, state_after: { bad: 1 } }],
       [{ ...first, unknown: true }],
+      [{ ...first, contains_any: [[]] }],
+      [{ ...first, word_count: { max: -1 } }],
     ]) {
       await assert.rejects(
         req('save', { draft, expectations: { ...expectations, checks } }, updated),

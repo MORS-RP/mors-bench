@@ -5,17 +5,55 @@
 const checkLabels = {
   contains: 'Reply contains',
   excludes: 'Reply excludes',
+  exact_answer: 'Exact answer',
+  contains_any: 'Contains any',
+  occurrence_count: 'Occurrence count',
+  word_count: 'Word count',
+  line_count: 'Line count',
+  memory_recall: 'Memory recall',
+  cross_turn_repetition: 'Cross-turn repetition',
   delivered: 'Lore delivered',
   absent: 'Lore absent',
   state_after: 'State after reply',
 };
+const checkHelp = {
+  exact_answer: 'Match the entire answer. Surrounding quotes and punctuation are allowed.',
+  contains_any: 'One phrase per line. At least one must appear as whole words.',
+  occurrence_count: 'Count non-overlapping whole phrases. Set equal limits for an exact count.',
+  word_count: 'Count words in the full reply. Enter one or both limits.',
+  line_count: 'Count non-empty lines. Enter one or both limits.',
+  memory_recall: 'Match a whole phrase or a number. For example, C14 also matches C-fourteen.',
+  cross_turn_repetition:
+    'Flag this many consecutive words shared with any earlier reply in the same conversation.',
+};
+const singleChecks = ['exact_answer', 'word_count', 'line_count', 'cross_turn_repetition'];
 function checkRows(record) {
   if (!record) return [];
-  return Object.keys(checkLabels).flatMap((kind) =>
-    kind === 'state_after'
-      ? Object.entries(record.state_after ?? {}).map(([target, value]) => ({ kind, target, value }))
-      : (record[kind] ?? []).map((target) => ({ kind, target })),
-  );
+  return Object.keys(checkLabels).flatMap((kind) => {
+    const data = record[kind];
+    if (data === undefined) return [];
+    if (kind === 'state_after')
+      return Object.entries(data).map(([target, value]) => ({ kind, target, value }));
+    if (kind === 'occurrence_count') return data.map((value) => ({ kind, target: value.phrase, value }));
+    if (kind === 'word_count' || kind === 'line_count') return [{ kind, value: data }];
+    if (singleChecks.includes(kind)) return [{ kind, target: data }];
+    return data.map((target) => ({ kind, target }));
+  });
+}
+function checkDescription({ kind, target, value }) {
+  if (kind === 'state_after') return target + ' = ' + JSON.stringify(value);
+  if (kind === 'contains_any') return target.join(' or ');
+  if (kind === 'cross_turn_repetition') return target + '+ words';
+  if (value) {
+    const range =
+      value.min === value.max
+        ? value.min
+        : value.max === undefined
+          ? value.min + '+'
+          : (value.min ?? 0) + '–' + value.max;
+    return (target ? target + ' × ' : '') + range;
+  }
+  return target;
 }
 function savedChecks() {
   return state.checkEditor.document?.checks ?? [];
@@ -60,8 +98,9 @@ function sceneTurns(s, index, checks) {
       .map((text, i) => {
         const rows = checksFor(checks, s.id, i + 1);
         const chips = rows
-          .map(({ kind, target, value }) => {
-            const description = target + (kind === 'state_after' ? ' = ' + JSON.stringify(value) : '');
+          .map((row) => {
+            const { kind } = row;
+            const description = checkDescription(row);
             return `<span class="check-chip"><b>${checkLabels[kind]}</b> ${esc(description.length > 84 ? description.slice(0, 81) + '…' : description)}</span>`;
           })
           .join('');
@@ -85,7 +124,25 @@ function sceneTurns(s, index, checks) {
 function option(value, text, selected) {
   return `<option value="${esc(value)}"${value === selected ? ' selected' : ''}>${esc(text)}</option>`;
 }
-function targetField(kind, target = '') {
+function rangeFields(value = {}) {
+  const field = (name, label) =>
+    `<label class="check-field">${label}<input type="number" step="1" min="0" max="9007199254740991" class="check-${name}" placeholder="Any" value="${esc(value[name] ?? '')}"></label>`;
+  return `<div class="check-range">${field('min', 'Minimum')}${field('max', 'Maximum')}</div>`;
+}
+function targetField(kind, target = '', value) {
+  if (kind === 'word_count' || kind === 'line_count') return rangeFields(value);
+  if (kind === 'cross_turn_repetition')
+    return `<label class="check-field">Consecutive words<input type="number" class="check-target" min="2" max="64" required value="${esc(target || 8)}"></label>`;
+  if (kind === 'contains_any')
+    return `<label class="check-field">Alternatives<textarea class="check-target" required rows="3" placeholder="rainwater&#10;rain water&#10;rain">${esc(target ? target.map((x) => x.replace(/[\r\n]+/g, ' ')).join('\n') : '')}</textarea></label>`;
+  if (['occurrence_count', 'memory_recall', 'exact_answer'].includes(kind)) {
+    const label = {
+      occurrence_count: 'Word or phrase',
+      memory_recall: 'Fact or identifier',
+      exact_answer: 'Expected answer',
+    }[kind];
+    return `<label class="check-field">${label}<textarea class="check-target" rows="1" required>${esc(target).replace(/^\n/, '\n\n')}</textarea></label>`;
+  }
   if (kind === 'contains' || kind === 'excludes')
     return `<label class="check-field">Phrase<textarea rows="1" class="check-target" required placeholder="Word or phrase · case insensitive">${esc(target).replace(/^\n/, '\n\n')}</textarea></label>`;
   const variable = kind === 'state_after';
@@ -129,8 +186,10 @@ function checkRow({ kind = 'contains', target = '', value } = {}) {
     .map(([v, t]) => option(v, t, kind))
     .join('');
   return `<div class="check-row" data-kind="${kind}"><label class="check-field">Check type<select class="check-kind">${types}</select></label>
-    ${targetField(kind, target)}${mini('remove-check', 'Remove check', 'trash')}
-    ${kind === 'state_after' ? afterField(value, value === undefined ? 'number' : undefined) : ''}</div>`;
+    ${targetField(kind, target, value)}${mini('remove-check', 'Remove check', 'trash')}
+    ${kind === 'state_after' ? afterField(value, value === undefined ? 'number' : undefined) : ''}
+    ${kind === 'occurrence_count' ? rangeFields(value) : ''}
+    ${checkHelp[kind] ? `<small class="check-help">${esc(checkHelp[kind])}</small>` : ''}</div>`;
 }
 function turn(text, rows = []) {
   return `<div class="turn"><label class="field">Player turn<textarea class="player-text" required rows="3" maxlength="50000">${esc(text).replace(/^\n/, '\n\n')}</textarea></label>
@@ -151,17 +210,24 @@ function changeCheck(target) {
   const kind = row.querySelector('.check-kind').value;
   if (target.matches('.check-kind')) {
     const family = (k) =>
-      ['contains', 'excludes'].includes(k)
-        ? 'phrase'
-        : ['delivered', 'absent'].includes(k)
-          ? 'lore'
-          : 'variable';
+      ['contains', 'excludes'].includes(k) ? 'phrase' : ['delivered', 'absent'].includes(k) ? 'lore' : k;
     // Switching the expectation from positive to negative keeps its target.
     if (family(row.dataset.kind) === family(kind)) {
       row.dataset.kind = kind;
       return;
     }
-    row.insertAdjacentHTML('afterend', checkRow({ kind }));
+    const oldTarget = row.querySelector('textarea.check-target')?.value;
+    const target =
+      oldTarget &&
+      ['contains', 'excludes', 'exact_answer', 'occurrence_count', 'memory_recall', 'contains_any'].includes(
+        kind,
+      ) &&
+      row.dataset.kind !== 'contains_any'
+        ? kind === 'contains_any'
+          ? [oldTarget]
+          : oldTarget
+        : '';
+    row.insertAdjacentHTML('afterend', checkRow({ kind, target }));
     row.nextElementSibling.querySelector('.check-kind').focus();
     row.remove();
     return;
@@ -192,10 +258,39 @@ function readChecks(node, id, n) {
   };
   for (const row of node.querySelectorAll('.check-row')) {
     const kind = row.querySelector('.check-kind').value;
+    if (singleChecks.includes(kind) && Object.hasOwn(record, kind))
+      problem('Add only one ' + checkLabels[kind] + ' check per turn.');
+    if (kind === 'word_count' || kind === 'line_count' || kind === 'occurrence_count') {
+      const limits = {};
+      for (const bound of ['min', 'max']) {
+        const raw = row.querySelector('.check-' + bound).value;
+        if (raw !== '') limits[bound] = Number(raw);
+      }
+      if (!Object.keys(limits).length) problem('Enter a minimum, a maximum, or both.');
+      if (limits.min > limits.max) problem('Minimum cannot exceed maximum.');
+      if (kind === 'occurrence_count') {
+        const phrase = row.querySelector('.check-target').value;
+        if (!phrase.trim()) problem('Specify a phrase to count.');
+        (record.occurrence_count ??= []).push({ phrase, ...limits });
+      } else record[kind] = limits;
+      continue;
+    }
     const input = row.querySelector('.check-target');
     const target = input.disabled ? row.querySelector('.check-choice').value : input.value;
     if (!target.trim()) problem('Specify a reference or phrase.');
-    if (kind === 'state_after') {
+    if (kind === 'cross_turn_repetition') {
+      if (n === 1) problem('Cross-turn repetition needs an earlier reply.');
+      record[kind] = Number(target);
+    } else if (kind === 'exact_answer') record[kind] = target;
+    else if (kind === 'memory_recall') (record[kind] ??= []).push(target);
+    else if (kind === 'contains_any') {
+      const options = target
+        .split(/\r?\n/)
+        .map((x) => x.trim())
+        .filter(Boolean);
+      if (!options.length) problem('Add an alternative.');
+      (record[kind] ??= []).push(options);
+    } else if (kind === 'state_after') {
       if (!/^(chat|state\.[a-z][a-z0-9_]{0,63})\.[a-z][a-z0-9_]{0,63}$/.test(target))
         problem('Use chat.name or state.namespace.name for the variable.');
       const values = (record.state_after ??= Object.create(null));

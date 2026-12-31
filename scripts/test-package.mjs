@@ -143,6 +143,18 @@ try {
   template.models[0].base_url = suite.models[0].base_url;
   writeFileSync(example, JSON.stringify(template));
   const contestCLI = (...args) => JSON.parse(execFileSync(contestBin, args, opts));
+  const contestChecks = join(dir, 'contest/checks.json');
+  const expectations = JSON.parse(readFileSync(contestChecks, 'utf8'));
+  Object.assign(expectations.checks[0], {
+    exact_answer: 'The exact answer',
+    contains_any: [['hello', 'welcome']],
+    occurrence_count: [{ phrase: 'hello', max: 1 }],
+    word_count: { min: 1 },
+    line_count: { max: 1 },
+    memory_recall: ['81'],
+  });
+  expectations.checks[1].cross_turn_repetition = 8;
+  writeFileSync(contestChecks, JSON.stringify(expectations));
   const manifest = 'contest/contest.json';
   assert.equal(contestCLI('plan', manifest).entries, 2);
   assert.equal(contestCLI('run', manifest, '--out', 'competition').sheets, 2);
@@ -174,7 +186,10 @@ try {
   const table = readFileSync(join(dir, 'final/results.standings.html'), 'utf8');
   assert.match(table, /Final standings/);
   assert.doesNotMatch(table, /Private feedback|Demo author/);
-  assert.match(readFileSync(join(dir, 'final/reports/entry-01.report.html'), 'utf8'), /Private feedback/);
+  const personal = readFileSync(join(dir, 'final/reports/entry-01.report.html'), 'utf8');
+  assert.match(personal, /Private feedback/);
+  assert.match(personal, /Exact answer mismatch/);
+  assert.match(personal, /No cross-turn repetition/);
   const lab = spawn(join(dir, 'node_modules/.bin/mors-creator-lab'), ['--port', '0'], {
     cwd: dir,
     env: { ...process.env, HOME: dir, USERPROFILE: dir, CREATOR_LAB_BRIDGE_KEY: undefined },

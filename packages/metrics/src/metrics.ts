@@ -65,10 +65,10 @@ function measure(row: Turn, model: Model, dialogue: Dialogue, index: Index, line
             : 'other',
     at_token_cap: completion_tokens === null ? null : completion_tokens >= model.max_tokens,
   };
-  dialogue.replies.add(reply);
   dialogue.after = trace?.after ?? null;
   const lore = trace?.lore ?? null;
-  const checks = evaluate(index.get(scenario_id + '/' + turn), lore, dialogue.after, reply);
+  const checks = evaluate(index.get(scenario_id + '/' + turn), lore, dialogue.after, text, dialogue.replies);
+  dialogue.replies.add(reply);
   return { ...key, status: 'ok' as const, context, behaviour, lore, state: trace?.state ?? null, checks };
 }
 

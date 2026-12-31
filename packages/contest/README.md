@@ -7,7 +7,7 @@ Creator Lab Contest runs the same scenes for every entry, prepares blind English
 Use Node.js 22 or newer and an approved release. In your own project, run
 
 ```sh
-npm install @mors-rp/bench-contest@0.17.0
+npm install @mors-rp/bench-contest@0.18.0
 npx mors-bench-contest --help
 npx mors-creator-lab --open
 ```
@@ -37,6 +37,9 @@ The private workspace defaults to `runs/organizer/` under the launch directory. 
 
 In a draft, add as many checks as needed under each player turn, then choose **Save scene**. Editing a scene ID or deleting an earlier turn keeps the remaining checks with their messages. Removing a turn also removes its checks. After a run starts, use **Duplicate as draft** to change the plan.
 
+- **Exact answer** checks the entire reply. **Contains any** accepts one whole phrase from a list of alternatives, one per line.
+- **Occurrence count**, **Word count** and **Line count** take inclusive minimum and maximum values. Set both to the same value to require an exact count. Empty lines are skipped.
+- **Memory recall** accepts a fact or identifier, including English spoken forms of numbers. **Cross-turn repetition** flags consecutive words copied from earlier replies in the same dialogue, starting on turn two. Use these as clues for human review.
 - **Reply contains** and **Reply excludes** match phrases while ignoring case and normalizing whitespace.
 - **Lore delivered** and **Lore absent** refer to a lorebook entry. Choose an entry from the shared files or enter a custom `binding/entry`. A missing trace or unknown reference produces an unknown result.
 - **State after reply** compares a variable with a typed value. Select a shared variable or enter `chat.name` or `state.namespace.name`. Choose Number, Text, Boolean or JSON to distinguish `false` from `"false"`.

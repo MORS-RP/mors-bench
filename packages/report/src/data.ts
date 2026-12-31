@@ -1,3 +1,4 @@
+import { checkLabel } from './findings.js';
 import type { Report } from '@mors-rp/bench-metrics';
 import { Ajv } from 'ajv';
 
@@ -29,13 +30,14 @@ const positive = { ...num, minimum: 1 };
 const str = { type: 'string' };
 const id = { type: 'string', pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$' };
 const flag = { type: 'boolean' };
-const kinds = ['delivered', 'absent', 'state_after', 'contains', 'excludes'];
+const kinds = Object.keys(checkLabel);
+const legacyKinds = ['delivered', 'absent', 'state_after', 'contains', 'excludes'];
 const counts = object({ planned: num });
 const scenario = object({
   scenario_id: id,
   planned_turns: positive,
   totals: object({
-    checks: object(Object.fromEntries(kinds.map((k) => [k, counts]))),
+    checks: { ...object(Object.fromEntries(kinds.map((k) => [k, counts]))), required: legacyKinds },
   }),
 });
 const model = object({ model_id: id, scenarios: list(scenario, 1) });
@@ -178,7 +180,11 @@ export function view(report: Report, recipient: Personalization): View {
     const planned = plans.reduce((n, s) => n + s.planned_turns, 0);
     const checks = plans.reduce(
       (n, s) =>
-        n + kinds.reduce((total, k) => total + s.totals.checks[k as keyof typeof s.totals.checks].planned, 0),
+        n +
+        kinds.reduce(
+          (total, k) => total + (s.totals.checks[k as keyof typeof s.totals.checks]?.planned ?? 0),
+          0,
+        ),
       0,
     );
     const rows = replies.filter((a) => a.model_id === model_id);

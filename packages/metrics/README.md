@@ -7,7 +7,7 @@ Analyze a Runner JSONL journal offline. Metrics reads the recorded attempts and 
 Use Node.js 22 or newer and an approved release. In your own project, run
 
 ```sh
-npm install @mors-rp/bench-metrics@0.3.2
+npm install @mors-rp/bench-metrics@0.4.0
 npx mors-bench-metrics --help
 ```
 
@@ -72,6 +72,11 @@ Use the [expectations schema](schemas/expectations.schema.json) and [lighthouse 
 - `delivered` and `absent` check prompt delivery using `binding/entry` references. Missing evidence for a reference gives `unknown`, including a misspelled reference. Unannotated entries can fire without failing a check.
 - `state_after` checks exact JSON values for `chat.name` or `state.namespace.name` after the reply. A missing variable fails. A redacted value is unknown. A stored tag stripped by the preset can still affect state.
 - `contains` and `excludes` are literal substring checks on the stored reply. These checks and full-reply repetition use NFC normalization, lowercase and collapsed whitespace. Text checks are identified by their one-based list position. Paraphrases, characterization and player agency need human review.
+- `exact_answer: "Vesper"` compares the complete reply, ignoring case, surrounding quotation marks, common terminal punctuation, asterisks and extra whitespace.
+- `contains_any: [["rainwater", "rain water", "rain"]]` checks each group independently. One whole phrase from each group suffices. Phrases use consecutive Unicode word tokens (letters and numbers with combining marks). Punctuation separates tokens.
+- `occurrence_count: [{"phrase":"Finch","min":1,"max":1}]` counts non-overlapping whole phrases. `word_count: {"max":10}` counts tokens and `line_count: {"min":1,"max":1}` counts nonblank lines. Give at least one inclusive bound. Zero is valid.
+- `memory_recall: ["C14", "81"]` checks whole facts supplied by the author. A simple identifier can also match separated digits or English number words such as “C fourteen” and “eighty-one”. It cannot infer facts or judge whether a character actually remembers them.
+- `cross_turn_repetition: 8` flags a shared sequence of at least eight consecutive words with any one earlier successful reply in the same model, scenario and seed. Choose 2–64 words from turn two onward. Shorter replies pass. This is a review signal and can include intentional quotations.
 - Each listed reference, variable or phrase counts separately. `pass_rate` divides passes by passes plus failures. Unknown checks and planned checks without a successful reply (`unobserved`) are reported separately. A rate with no known outcomes is null. There is no overall contest score.
 
 ## JavaScript

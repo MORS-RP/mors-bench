@@ -12,6 +12,12 @@ const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const run = (bin, args) => execFileSync(bin, args, { maxBuffer: 8 * 1024 * 1024 });
 const registry = 'https://registry.npmjs.org/';
 const repository = 'git+https://github.com/MORS-RP/mors-bench.git';
+// Judge 0.9.0 is already published. Its immutable dependency pins can coexist
+// with the new Metrics and Report used directly by Contest.
+const judge090 = new Map([
+  ['@mors-rp/bench-metrics', '0.3.2'],
+  ['@mors-rp/bench-report', '0.5.0'],
+]);
 const versions = new Map();
 const records = [];
 const tag = process.argv[2];
@@ -31,7 +37,8 @@ for (const part of packages) {
   assert.deepEqual(manifest.publishConfig, { access: 'public', registry });
   const internal = Object.keys(dependencies).filter((n) => n.startsWith('@mors-rp/bench-'));
   assert.deepEqual(internal.sort(), graph[part].map((n) => '@mors-rp/bench-' + n).sort());
-  for (const dep of internal) assert.equal(dependencies[dep], versions.get(dep), 'Mismatched ' + dep);
+  const pins = part === 'judge' && version === '0.9.0' ? judge090 : versions;
+  for (const dep of internal) assert.equal(dependencies[dep], pins.get(dep), 'Mismatched ' + dep);
   for (const dep of Object.values(dependencies)) assert.match(dep, /^[~^]?\d+\.\d+\.\d+$/);
   versions.set(name, version);
 

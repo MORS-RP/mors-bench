@@ -45,6 +45,8 @@ test('real engine decisions, reply transformations and check failures stay isola
     const checks = expected();
     checks.checks[0].excludes = ['BELL', 'a private answer'];
     checks.checks[1].contains = ['i   RING once.'];
+    checks.checks[1].cross_turn_repetition = 3;
+    checks.checks[0].memory_recall = ['private answer'];
     const report = await analyze(opts.out, checks);
     const { totals: t, attempts: a } = report;
     assert.equal(captures().length, 8);
@@ -73,6 +75,8 @@ test('real engine decisions, reply transformations and check failures stay isola
     assert.equal(t.checks.state_after.failed, 4);
     assert.equal(t.checks.state_after.pass_rate, 0.5);
     assert.equal(t.checks.contains.passed, 4);
+    assert.equal(t.checks.cross_turn_repetition.failed, 4);
+    assert.equal(t.checks.memory_recall.failed, 4);
     assert.equal(t.checks.excludes.passed, 8);
     assert.equal(report.models[1].scenarios[0].totals.checks.state_after.planned, 4);
     assert.equal(t.behaviour.repeated_replies, 4);

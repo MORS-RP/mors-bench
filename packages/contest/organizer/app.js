@@ -760,7 +760,8 @@ function modelPage() {
           ' context · ' +
           m.max_tokens +
           ' output · Temp ' +
-          m.params?.temperature,
+          (m.params?.temperature ?? 'default') +
+          (m.params?.top_p === undefined ? '' : ' · Top P ' + m.params.top_p),
         editButtons('model', m.id, i),
       ),
     )
@@ -822,7 +823,8 @@ function model(i, local) {
  ${help('Use a loopback address without an API key. Only select models served locally.')}
  <div class="pair">${num('Context tokens', 'context', m?.context_tokens ?? 8192, 2, 2147483647)}${num('Max output tokens', 'tokens', m?.max_tokens ?? 256, 1, 2147483647)}</div>
  <div class="pair">${num('Temperature', 'temp', m?.params?.temperature ?? 0.65, 0, 10, 'any')}
- <label class="field" id="think" ${ollama ? '' : 'hidden'}>Thinking<select name="think"><option value="">Model default</option><option value="off" ${m?.think === false ? 'selected' : ''}>Off</option><option value="on" ${m?.think === true ? 'selected' : ''}>On</option></select></label></div>`,
+ ${input('Top P', 'top_p', m?.params?.top_p ?? '', 'type="number" min="0" max="1" step="any" placeholder="Model default"')}</div>
+ <div><label class="field" id="think" ${ollama ? '' : 'hidden'}>Thinking<select name="think"><option value="">Model default</option><option value="off" ${m?.think === false ? 'selected' : ''}>Off</option><option value="on" ${m?.think === true ? 'selected' : ''}>On</option></select></label></div>`,
     m ? 'Save model' : 'Add model',
     async (v) => {
       const profile = {
@@ -832,8 +834,10 @@ function model(i, local) {
         base_url: v.url.trim(),
         context_tokens: +v.context,
         max_tokens: +v.tokens,
-        params: { temperature: +v.temp },
+        params: { ...m?.params, temperature: +v.temp },
       };
+      if (v.top_p === '') delete profile.params.top_p;
+      else profile.params.top_p = +v.top_p;
       if (v.api === 'ollama.chat' && v.think) profile.think = v.think === 'on';
       const models = [...draft.models];
       if (m) models[i] = profile;

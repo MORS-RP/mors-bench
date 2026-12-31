@@ -47,6 +47,17 @@ test('standalone document embeds assets and charts, identifies evidence and neve
     const options = { title: 'Lighthouse', author: 'Name & alias' };
     const report = renderReport(metrics, options);
     assert.equal(report, renderReport(metrics, options));
+    const legacy = JSON.parse(JSON.stringify(metrics, (key, value) =>
+      ['exact_answer', 'contains_any', 'occurrence_count', 'word_count', 'line_count',
+       'memory_recall', 'cross_turn_repetition'].includes(key) ? undefined : value));
+    assert.equal(renderReport(legacy, options), report);
+    input.checks[1].cross_turn_repetition = 2;
+    input.checks[1].word_count = { max: 1 };
+    input.checks[1].memory_recall = ['a secret phrase'];
+    const advanced = renderReport(await analyze(out, input), options);
+    assert.match(advanced, /Reused 2 consecutive words/);
+    assert.match(advanced, /Word count mismatch/);
+    assert.doesNotMatch(advanced, /a secret phrase/);
     assert.match(report, /<h1>Lighthouse<\/h1>/);
     assert.match(report, /Name &amp; alias/);
     assert.match(report, /Model comparison/);

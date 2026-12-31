@@ -7,7 +7,7 @@ Generate an English-language Creator Lab report for an author. Each file opens d
 Use Node.js 22 or newer and an approved release. In your own project, run
 
 ```sh
-npm install @mors-rp/bench-report@0.5.0
+npm install @mors-rp/bench-report@0.6.0
 npx mors-bench-report --help
 ```
 

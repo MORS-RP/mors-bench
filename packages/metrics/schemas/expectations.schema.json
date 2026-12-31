@@ -22,12 +22,31 @@
             "propertyNames": { "pattern": "^(chat|state\\.[a-z][a-z0-9_]{0,63})\\.[a-z][a-z0-9_]{0,63}$" }
           },
           "contains": { "$ref": "#/definitions/literals" },
-          "excludes": { "$ref": "#/definitions/literals" }
+          "excludes": { "$ref": "#/definitions/literals" },
+          "exact_answer": { "type": "string", "pattern": "\\S" },
+          "contains_any": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/literals" } },
+          "memory_recall": { "$ref": "#/definitions/literals" },
+          "occurrence_count": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/occurrences" } },
+          "word_count": { "$ref": "#/definitions/range" },
+          "line_count": { "$ref": "#/definitions/range" },
+          "cross_turn_repetition": { "type": "integer", "minimum": 2, "maximum": 64 }
         }
       }
     }
   },
   "definitions": {
+    "count": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+    "range": {
+      "type": "object", "additionalProperties": false, "minProperties": 1,
+      "properties": { "min": { "$ref": "#/definitions/count" }, "max": { "$ref": "#/definitions/count" } }
+    },
+    "occurrences": {
+      "type": "object", "additionalProperties": false, "minProperties": 2, "required": ["phrase"],
+      "properties": {
+        "phrase": { "type": "string", "pattern": "\\S" },
+        "min": { "$ref": "#/definitions/count" }, "max": { "$ref": "#/definitions/count" }
+      }
+    },
     "refs": {
       "type": "array", "uniqueItems": true, "minItems": 1,
       "items": { "type": "string", "pattern": "^[^\\s/]+/[^\\s/]+$" }

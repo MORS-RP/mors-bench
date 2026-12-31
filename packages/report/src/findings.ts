@@ -90,6 +90,13 @@ export const checkLabel = {
   state_after: 'State after reply',
   contains: 'Required phrase',
   excludes: 'Excluded phrase absent',
+  exact_answer: 'Exact answer',
+  contains_any: 'Contains any',
+  occurrence_count: 'Occurrence count',
+  word_count: 'Word count',
+  line_count: 'Line count',
+  memory_recall: 'Memory recall',
+  cross_turn_repetition: 'No cross-turn repetition',
 };
 
 export function findings(a: Attempt) {
@@ -121,11 +128,14 @@ export function findings(a: Attempt) {
     else if (check.kind === 'state_after') {
       const changed = s?.transition.changed.includes(target);
       add('state', 'State mismatch · ' + target + (changed ? ' · value changed' : ''));
-    } else
+    } else if (check.kind === 'contains' || check.kind === 'excludes')
       add(
         'text',
         (check.kind === 'contains' ? 'Required phrase missing' : 'Excluded phrase found') + ' #' + target,
       );
+    else if (check.kind === 'cross_turn_repetition')
+      add('repeat', 'Reused ' + target + ' from an earlier reply');
+    else add('text', checkLabel[check.kind] + ' mismatch · ' + target);
   }
   if (c.engine?.overflowed) add('overflow', 'Engine estimates a context overflow');
   if (c.prompt_limit !== null && c.prompt_tokens !== null && c.prompt_tokens > c.prompt_limit)

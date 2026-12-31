@@ -2,13 +2,15 @@
 
 The root workspace stays private. The five packages below make up a Creator Lab release. The endpoint follows its own checklist at the end of this file. The contest package installs the other four through its dependencies. Consumers need only `@mors-rp/bench-contest` for the organizer.
 
-| Review order | Package | Version | Future Git tag |
+| Review order | Package | Version | Git tag |
 | --- | --- | --- | --- |
 | 1 | `@mors-rp/bench-runner` | 0.2.2 | `bench-runner-v0.2.2` |
-| 2 | `@mors-rp/bench-metrics` | 0.3.2 | `bench-metrics-v0.3.2` |
-| 3 | `@mors-rp/bench-report` | 0.5.0 | `bench-report-v0.5.0` |
+| 2 | `@mors-rp/bench-metrics` | 0.4.0 | `bench-metrics-v0.4.0` |
+| 3 | `@mors-rp/bench-report` | 0.6.0 | `bench-report-v0.6.0` |
 | 4 | `@mors-rp/bench-judge` | 0.9.0 | `bench-judge-v0.9.0` |
-| 5 | `@mors-rp/bench-contest` | 0.17.0 | `bench-contest-v0.17.0` |
+| 5 | `@mors-rp/bench-contest` | 0.18.0 | `bench-contest-v0.18.0` |
+
+The expanded scene checks release stages only Metrics 0.4.0, Report 0.6.0 and Contest 0.18.0, in that order. Runner 0.2.2 and Judge 0.9.0 are already published. Judge 0.9.0 keeps its original exact dependencies on Metrics 0.3.2 and Report 0.5.0. The installed-package test exercises the full jury round with these pinned versions and the new contest checks.
 
 ## Local preparation
 

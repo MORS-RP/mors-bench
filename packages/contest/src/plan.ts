@@ -92,7 +92,7 @@ export function expand(snapshot: Snapshot) {
     ...template,
     scenarios: template.scenarios.map((s, i) => ({ ...s, mors: suite.scenarios[i]!.mors! })),
   });
-  const checks = expectations && {
+  const checks: Expectations | undefined = expectations && {
     ...expectations,
     checks: participants.flatMap((p) =>
       expectations.checks.map((c) => ({

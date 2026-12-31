@@ -1,6 +1,6 @@
 {
   "name": "@mors-rp/bench-metrics",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Analyze MORS Bench journals and check roleplay scenarios offline",
   "type": "module",
   "license": "Apache-2.0",
