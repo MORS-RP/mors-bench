@@ -6,13 +6,13 @@ The root workspace stays private. The five packages below make up a Creator Lab 
 | --- | --- | --- | --- |
 | 1 | `@mors-rp/bench-runner` | 0.2.2 | `bench-runner-v0.2.2` |
 | 2 | `@mors-rp/bench-metrics` | 0.5.0 | `bench-metrics-v0.5.0` |
-| 3 | `@mors-rp/bench-report` | 0.8.0 | `bench-report-v0.8.0` |
+| 3 | `@mors-rp/bench-report` | 0.9.0 | `bench-report-v0.9.0` |
 | 4 | `@mors-rp/bench-judge` | 0.9.0 | `bench-judge-v0.9.0` |
-| 5 | `@mors-rp/bench-contest` | 0.20.0 | `bench-contest-v0.20.0` |
+| 5 | `@mors-rp/bench-contest` | 0.21.0 | `bench-contest-v0.21.0` |
 
-The private context comparison release stages only Report 0.8.0 and Contest 0.20.0. Approve Report first because Contest pins that version. Runner 0.2.2, Metrics 0.5.0 and Judge 0.9.0 are already published. Judge keeps its original exact dependencies on Metrics 0.3.2 and Report 0.5.0.
+The Long Context Challenge release stages only Report 0.9.0 and Contest 0.21.0. Approve Report first because Contest pins that version. Runner 0.2.2, Metrics 0.5.0 and Judge 0.9.0 are already published. Judge keeps its original exact dependencies on Metrics 0.3.2 and Report 0.5.0.
 
-The contest tests cover separate experiment journals, resuming a partial run, private paired turns and missing replies. Only scored turns enter blind review, coverage totals and standings.
+The challenge runs a separate scene at both window sizes. Tests cover resume, journal integrity, partial comparisons, report privacy and isolation between entries. Only scored turns enter blind review, coverage totals and standings.
 
 ## Local preparation
 

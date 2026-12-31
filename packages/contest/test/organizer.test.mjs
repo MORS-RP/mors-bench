@@ -1759,3 +1759,32 @@ test(
     assert.equal((await req('plan', {}, disabled)).experiment, undefined);
   }),
 );
+
+test(
+  'Long Context Challenge is an optional unscored scene in the organizer',
+  fixture(async ({ s, model, req, ws }) => {
+    const challenge = {
+      id: 'night',
+      turns: ['A bell.', 'What did you hear?'],
+      checks: [{ scenario_id: 'night', turn: 2, memory_recall: ['bell'] }],
+    };
+    const draft = {
+      ...s.draft,
+      models: [{ ...model, api: 'ollama.chat', context_tokens: 8192 }],
+      contextExperiment: { model_id: model.id, context_tokens: 16384, challenge },
+    };
+    const saved = await req('save', { draft });
+    assert.deepEqual((await ws.state(s.id)).draft.contextExperiment.challenge, challenge);
+    const p = await req('plan', {}, saved);
+    assert.equal(p.replies_per_sheet, 4);
+    assert.equal(p.challenge.turns, 2 * draft.entries.length * draft.seeds.length * 2);
+    assert.equal(saved.progress.challenge.total, p.challenge.turns);
+    const invalid = structuredClone(draft);
+    invalid.contextExperiment.challenge.turns.pop();
+    await assert.rejects(req('save', { draft: invalid }, saved), /turn/);
+    delete draft.contextExperiment.challenge;
+    const without = await req('save', { draft }, saved);
+    assert(!without.progress.challenge);
+    assert.equal(without.progress.experiment.total, 4);
+  }),
+);

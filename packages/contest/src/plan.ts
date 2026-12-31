@@ -11,7 +11,8 @@ type Entry = {
   author?: string;
   mors: Partial<Pick<MorsConfig, 'preset' | 'card' | 'lorebooks'>>;
 };
-export type ContextExperiment = { model_id: string; context_tokens: number };
+export type Challenge = { id: string; turns: string[]; checks: Expectations['checks'] };
+export type ContextExperiment = { model_id: string; context_tokens: number; challenge?: Challenge };
 interface Manifest {
   context_experiment?: ContextExperiment;
   format: 'mors.bench.contest';
@@ -85,6 +86,52 @@ export function experimentSuite(suite: Suite, settings?: ContextExperiment) {
   return parseSuite({ ...suite, models: [{ ...model, context_tokens: settings.context_tokens }] });
 }
 
+// Only the script and checks are configurable. The first scene supplies the
+// participant's MORS assets, never its conversation or initial messages.
+export function validateChallenge(template: Suite, script: Challenge) {
+  const { id, turns, checks } = script;
+  const scene = template.scenarios[0]!;
+  const suite = parseSuite({
+    ...template,
+    id,
+    scenarios: [{ id, turns, ...(scene.mors && { mors: scene.mors }) }],
+  });
+  const expectations: Expectations = {
+    format: 'mors.bench.expectations',
+    version: '0.1',
+    suite_id: id,
+    checks,
+  };
+  validateExpectations(expectations, suite);
+  return expectations;
+}
+
+function challengePlan(suite: Suite, settings: ContextExperiment, first: string[]) {
+  const script = settings.challenge!;
+  const checks = validateChallenge(suite, script);
+  const scopes = new Set(first);
+  // Preserve the entry's first scenario key across journals for asset checks
+  // and recipient selection. Each window runs in a fresh suite.
+  const baseline = parseSuite({
+    ...suite,
+    id: script.id,
+    models: [suite.models.find((m) => m.id === settings.model_id)!],
+    scenarios: suite.scenarios
+      .filter((s) => scopes.has(s.id))
+      .map(({ id, mors }) => ({
+        id,
+        mors,
+        turns: script.turns,
+      })),
+  });
+  const expanded: Expectations = {
+    ...checks,
+    checks: first.flatMap((id) => checks.checks.map((c) => ({ ...c, scenario_id: id }))),
+  };
+  validateExpectations(expanded, baseline);
+  return { baseline, larger: experimentSuite(baseline, settings)!, checks: expanded };
+}
+
 // Derive the roster from one template. Entry assets can never override turns, seeds or model settings.
 export function expand(snapshot: Snapshot) {
   const { dir, expectations } = snapshot;
@@ -123,6 +170,13 @@ export function expand(snapshot: Snapshot) {
     suite,
     participants,
     experiment: experimentSuite(suite, manifest.context_experiment),
+    challenge: manifest.context_experiment?.challenge
+      ? challengePlan(
+          suite,
+          manifest.context_experiment,
+          participants.map((p) => p.scenarios[0]!),
+        )
+      : undefined,
     checks,
     judges: manifest.judges,
     includeReplies: manifest.include_replies === true,
@@ -133,8 +187,12 @@ export function expand(snapshot: Snapshot) {
 }
 export type Plan = ReturnType<typeof expand>;
 export async function planContest(path: string) {
-  const { suite, participants, judges, minReviews, experiment } = expand(readSnapshot(path));
+  const { suite, participants, judges, minReviews, experiment, challenge } = expand(readSnapshot(path));
   const counts = await validateSuite(suite);
+  const windows = challenge && {
+    baseline: await validateSuite(challenge.baseline),
+    larger: await validateSuite(challenge.larger),
+  };
   return {
     ...counts,
     entries: participants.length,
@@ -142,6 +200,16 @@ export async function planContest(path: string) {
     judges,
     min_reviews: minReviews,
     replies_per_sheet: counts.turns,
+    ...(windows &&
+      challenge && {
+        challenge: {
+          id: challenge.baseline.id,
+          model_id: challenge.baseline.models[0]!.id,
+          contexts: [challenge.baseline, challenge.larger].map((s) => s.models[0]!.context_tokens!),
+          turns: windows.baseline.turns + windows.larger.turns,
+          conversations: windows.baseline.conversations + windows.larger.conversations,
+        },
+      }),
     ...(experiment && {
       experiment: {
         model_id: experiment.models[0]!.id,

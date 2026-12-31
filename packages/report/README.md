@@ -89,3 +89,9 @@ The technical pass rate excludes diagnostics, unknowns and missing turns. Each m
 ## Private context comparison
 
 Contest can pass a final `{ metrics, replies? }` argument to `renderReport` or `renderBatch`. Use an extra run of one scored profile with a larger context and the same suite, scenario IDs, seeds and output limit. If dialogue is enabled, read evidence from each respective journal with identical visibility settings. Each recipient sees only their own matched turns. Experimental results stay separate from the scored overview, jury feedback and technical totals. The report shows any missing comparisons and the number of replies whose exact text changed.
+
+### Private Long Context Challenge
+
+When a contest includes a separate long scene, the **Long Context** link opens the two unscored runs. The first observed history trim is shown per seed, alongside memory hits, token usage and warnings. Open a memory checkpoint to see its turn. The report shows only complete pairs for this entry. Both windows follow the same dialogue privacy setting as the main report. The main overview and jury feedback continue to use only the scored journals.
+
+The programmatic `ContextComparison` input accepts `challenge.baseline` and `challenge.larger`. Each contains separate Metrics and, when enabled, evidence from that journal. Each entry’s long scene keeps the scenario ID of its first scored scene. Both windows must use the corresponding profile, limits and matching long scene plans.

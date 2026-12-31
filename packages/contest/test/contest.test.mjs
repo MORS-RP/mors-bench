@@ -466,3 +466,118 @@ test(
     }),
   ),
 );
+
+function withChallenge(suite, manifest, base_url) {
+  const m = suite.models[0];
+  Object.assign(m, { api: 'ollama.chat', base_url, context_tokens: 8192 });
+  const challenge = {
+    id: 'night-shift',
+    turns: ['Secret long scene. Remember the bell.', 'Which instrument?'],
+    checks: [{ scenario_id: 'night-shift', turn: 2, memory_recall: ['BELL'] }],
+  };
+  manifest.context_experiment = { model_id: m.id, context_tokens: 16384, challenge };
+  return challenge;
+}
+
+test(
+  'Long Context Challenge uses separate entry histories, resumes and binds both unscored journals',
+  setup(async ({ file, manifest, suite, save, out, review, finish, key, submit }) =>
+    ollama(async (base, calls) => {
+      const challenge = withChallenge(suite, manifest, base);
+      manifest.include_replies = manifest.include_requests = true;
+      challenge.checks[0].turn = 3;
+      save();
+      await assert.rejects(planContest(file), /turn/);
+      challenge.checks[0].turn = 2;
+      save();
+      const plan = await planContest(file);
+      assert.deepEqual(plan.challenge.contexts, [8192, 16384]);
+      assert.deepEqual([plan.replies_per_sheet, plan.experiment.turns, plan.challenge.turns], [4, 4, 8]);
+      const stop = new AbortController();
+      const first = await runContest(file, {
+        out,
+        signal: stop.signal,
+        onChallengeTurn: (_r, w) => {
+          if (w === 'baseline') stop.abort();
+        },
+      });
+      assert.equal(first.sheets, 0);
+      assert.equal(first.challenge.baseline.successful_turns, 1);
+      const original = challenge.turns[1];
+      challenge.turns[1] = 'Changed';
+      save();
+      await assert.rejects(runContest(file, { out, resume: true }), /changed/);
+      challenge.turns[1] = original;
+      save();
+      const done = await runContest(file, { out, resume: true });
+      assert.equal(done.sheets, 2);
+      assert.equal(calls.length, 16);
+      for (let i = 8; i < 12; i++) {
+        assert.equal(calls[i].options.num_ctx, 16384);
+        assert.equal(calls[i + 4].options.num_ctx, 8192);
+        assert.equal(calls[i].options.seed, calls[i + 4].options.seed);
+        assert.match(JSON.stringify(calls[i]), /Secret long scene/);
+        if (i % 2 === 0) assert.deepEqual(calls[i].messages, calls[i + 4].messages);
+        assert.doesNotMatch(JSON.stringify(calls[i + 4]), /EXPERIMENT-/);
+      }
+      assert.equal(key().packets[0].items.length, 4);
+      assert.doesNotMatch(
+        txt(join(review, 'sheets/sheet-001.judge.html')),
+        /Secret long scene|EXPERIMENT-|SCORED-1[3-6]/,
+      );
+      submit(0, () => 4);
+      submit(1, () => 2);
+      await finishContest(out, { out: finish });
+      const result = read(join(finish, 'results.standings.json'));
+      assert.ok(result.entries.every((e) => e.score === 3 && e.replies === 2 && e.rank === 1));
+      assert.doesNotMatch(
+        txt(join(finish, 'results.standings.html')),
+        /Secret long scene|Long Context Challenge/,
+      );
+      const a = txt(join(finish, 'reports/entry-01.report.html'));
+      const b = txt(join(finish, 'reports/entry-02.report.html'));
+      const section = a.split('id="long-context"')[1].split('</section>')[0];
+      assert.match(section, /Long Context Challenge/);
+      assert.match(section, /Memory checks passed/);
+      assert.match(section, /8K · Unscored/);
+      assert.match(section, /16K · Unscored/);
+      assert.match(section, /Secret long scene/);
+      assert.match(section, /SCORED-13/);
+      assert.match(section, /EXPERIMENT-9/);
+      assert.doesNotMatch(section, /· Scored|SCORED-1[56]|EXPERIMENT-1[12]|<img onerror/);
+      assert.doesNotMatch(b, /EXPERIMENT-9|SCORED-13/);
+      for (const [name, text] of [
+        ['baseline', 'SCORED-13'],
+        ['larger', 'EXPERIMENT-9'],
+      ]) {
+        const file = join(out, 'challenge-' + name + '.jsonl'),
+          content = txt(file);
+        writeFileSync(file, content.replaceAll(text, 'CHANGED'));
+        await assert.rejects(finishContest(out, { out: finish + '-' + name }), /experiment/);
+        writeFileSync(file, content);
+      }
+    }),
+  ),
+);
+
+test(
+  'Long Context Challenge honors hidden text and partial windows without reducing jury coverage',
+  setup(async ({ file, manifest, suite, save, out, finish, key }) =>
+    ollama(async (base) => {
+      withChallenge(suite, manifest, base);
+      suite.seeds = [17, 82];
+      manifest.include_replies = false;
+      save();
+      const done = await runContest(file, { out });
+      assert.equal(done.challenge.larger.failed, 2);
+      assert.equal(key().packets[0].items.length, 8);
+      await finishContest(out, { out: finish, preview: true });
+      const html = txt(join(finish, 'reports/entry-01.report.html'))
+        .split('id="long-context"')[1]
+        .split('</section>')[0];
+      assert.match(html, /2 of 4 turns matched/);
+      assert.match(html, /unavailable/);
+      assert.doesNotMatch(html, /Secret long scene|SCORED-|EXPERIMENT-|<blockquote/);
+    }),
+  ),
+);

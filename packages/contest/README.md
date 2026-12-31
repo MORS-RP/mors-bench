@@ -175,6 +175,24 @@ For the CLI, set `"context_experiment": { "model_id": "local", "context_tokens":
 
 Only the original journal feeds the jury, rankings and technical totals. A failed experimental request leaves unmatched turns out of the comparison. Personal reports pair successful turns by entry, scene, seed and turn, under the same text visibility settings as the scored run. The separate comparison never awards points.
 
+### Long Context Challenge
+
+After choosing the two windows under **Models**, open **Long Context Challenge** and import a JSON scene. Both windows run the separate script from a fresh history for each entry and seed. The first scored scene supplies the MORS settings, with the usual entry overrides. The challenge never contributes scores, technical totals, jury tasks or rankings. Remove it independently to keep just the short comparison.
+
+A challenge document for the editor can look like this. For CLI runs put the same object inside `context_experiment.challenge` in the manifest.
+
+```json
+{
+  "id": "coat-check",
+  "turns": ["My claim slip reads C42.", "Which number was on my slip?"],
+  "checks": [{"scenario_id": "coat-check", "turn": 2, "memory_recall": ["C42"]}]
+}
+```
+
+Use the scene ID on each check and combine all checks for one turn in a single object. A 60-turn scene with two seeds adds 240 replies per entry. **Review & run** lists this cost separately. **Pause** and **Resume** preserve completed turns in `challenge-baseline.jsonl` and `challenge-larger.jsonl`. Keep both journals private. They are bound to the review and cannot be substituted after sheets have been issued.
+
+The personal **Long Context** section compares complete pairs and links memory checks to the respective turns. The contest report privacy setting applies to every run. Failed or missing turns leave gaps. An earlier message can be trimmed even if its contents were repeated later.
+
 ### Manifest
 
 Create an organizer-owned [manifest](schemas/contest.schema.json) and a shared [Runner suite](examples/suite.json). Use [local model profiles](../runner/README.md#run-local-models) with installed model names. The manifest selects assets explicitly. Review each submitted file before adding its path.

@@ -803,6 +803,7 @@ function modelPage() {
       selected || help('Select installed models below or connect a local OpenAI-compatible endpoint.'),
     ) +
     experimentPanel() +
+    challengePanel() +
     discover +
     '</div>' +
     sidebar()
@@ -832,6 +833,71 @@ function experimentPanel() {
       ),
   );
 }
+function challengePanel() {
+  const x = d().contextExperiment;
+  if (!x) return '';
+  const c = x.challenge;
+  return block(
+    'Long Context Challenge',
+    editable() ? btn('challenge', c ? 'Edit challenge' : 'Add challenge', 'edit') : '',
+    c
+      ? `<strong>${esc(c.id)} · ${noun(c.turns.length, 'turn')}</strong>` +
+          help(
+            esc(x.model_id) +
+              ' · ' +
+              c.turns.length * d().seeds.length * 2 +
+              ' extra replies' +
+              ' per entry. Both windows run privately. No jury ratings or points.',
+          )
+      : help(
+          'Add a separate scene at both context sizes. Each conversation starts fresh and stays out of judging.',
+        ),
+  );
+}
+function challengeForm() {
+  const draft = d(),
+    x = draft.contextExperiment,
+    c = x.challenge;
+  form(
+    'Long Context Challenge',
+    help(
+      'Import one JSON document with id, turns and checks. Each entry uses the first scene’s files, the selected model and both windows. No scored dialogue is copied.',
+    ) +
+      `<label class="field">Import challenge<input type="file" id="challenge-file" accept=".json,application/json"></label>
+     <label class="field">Challenge JSON<textarea name="challenge" rows="11" spellcheck="false" required>${c ? esc(JSON.stringify(c, null, 2)) : ''}</textarea></label>
+     ${c ? '<label><input type="checkbox" name="remove"> Remove this challenge and keep the short experiment</label>' : ''}`,
+    'Save challenge',
+    async (v) => {
+      const updated = { ...x };
+      if (v.remove) delete updated.challenge;
+      else {
+        try {
+          updated.challenge = JSON.parse(v.challenge);
+        } catch {
+          throw Error('Enter valid JSON for the challenge.');
+        }
+      }
+      await save(
+        { ...draft, contextExperiment: updated },
+        v.remove ? 'Challenge removed' : 'Challenge saved',
+      );
+    },
+    true,
+  );
+  const text = $('#modal [name=challenge]');
+  if (c)
+    $('#modal [name=remove]').onchange = (e) => {
+      text.disabled = e.target.checked;
+    };
+  $('#challenge-file').onchange = (e) =>
+    guarded(async () => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) throw Error('Choose a challenge file up to 2 MiB.');
+      const contents = await file.text();
+      text.value = contents.replace(/^\uFEFF/, '');
+    });
+}
 function experimentForm() {
   const draft = d(),
     x = draft.contextExperiment;
@@ -848,7 +914,9 @@ function experimentForm() {
     'Save experiment',
     async (v) => {
       const updated = { ...draft };
-      if (v.baseline) updated.contextExperiment = { model_id: v.baseline, context_tokens: +v.window };
+      if (v.baseline) updated.contextExperiment = { ...x, model_id: v.baseline, context_tokens: +v.window };
+      else if (x?.challenge)
+        throw Error('Remove the Long Context Challenge before switching off its windows.');
       else delete updated.contextExperiment;
       await save(updated, 'Experiment saved');
     },
@@ -1041,6 +1109,13 @@ function runPage() {
  ${help(esc(draft.contextExperiment.model_id) + ' · ' + draft.contextExperiment.context_tokens + ' tokens · private reports only')}`
      : ''
  }
+ ${
+   p.challenge
+     ? `<div class="run-status"><b>Long Context Challenge · ${p.challenge.done} / ${p.challenge.total} replies</b><span>${noun(p.challenge.errors, 'failed attempt')}</span></div>
+ <progress aria-label="Long Context Challenge" value="${p.challenge.done}" max="${p.challenge.total || 1}"></progress>
+ ${help('Both windows are unscored. Only complete pairs appear in the private comparison.')}`
+     : ''
+ }
  ${p.last ? help(esc(p.last)) : ''}${p.error ? `<p class="warning">${esc(p.error)}</p>` : ''}
  ${facts([
    ['Model profiles', draft.models.map((m) => esc(m.id)).join(', ') || 'None selected'],
@@ -1078,7 +1153,13 @@ async function review() {
               esc(p.experiment.model_id) + ' · ' + p.experiment.context_tokens + ' tokens',
             ],
             ['Extra replies for private reports', p.experiment.turns],
-            ['Total replies to generate', p.turns + p.experiment.turns],
+            ...(p.challenge
+              ? [
+                  ['Long Context Challenge · unscored', p.challenge.turns],
+                  ['Challenge windows', p.challenge.contexts.join(' vs ') + ' tokens'],
+                ]
+              : []),
+            ['Total replies to generate', p.turns + p.experiment.turns + (p.challenge?.turns ?? 0)],
           ]
         : []),
       ['Jurors', p.judges],
@@ -1435,6 +1516,9 @@ document.addEventListener('click', (e) => {
     }
     case 'entry':
       entry(i);
+      break;
+    case 'challenge':
+      challengeForm();
       break;
     case 'experiment':
       experimentForm();

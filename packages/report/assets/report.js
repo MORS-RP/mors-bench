@@ -23,6 +23,14 @@
   for (const input of filters) input.addEventListener('change', filter);
   filter();
   function reveal(hash) {
+    if (/^#challenge-\d+-\d+$/.test(hash)) {
+      const pair = id(hash.slice(1));
+      if (!pair) return;
+      pair.open = true;
+      pair.querySelector('summary').focus({ preventScroll: true });
+      pair.scrollIntoView({ block: 'start' });
+      return;
+    }
     if (!/^#line-\d+$/.test(hash)) return;
     const target = id(hash.slice(1));
     if (!target) return;
@@ -34,7 +42,7 @@
     target.querySelector('summary').focus({ preventScroll: true });
     target.scrollIntoView({ block: 'center' });
   }
-  all('.links a').forEach((link) => link.addEventListener('click', () => reveal(link.hash)));
+  all('.links a, #long-context a').forEach((link) => link.addEventListener('click', () => reveal(link.hash)));
   window.addEventListener('hashchange', () => reveal(location.hash));
   reveal(location.hash);
   let restore;

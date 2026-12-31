@@ -1,4 +1,4 @@
-import { contextComparison, type ContextComparison } from './experiment.js';
+import { contextComparison, longComparison, type ContextComparison } from './experiment.js';
 export type { ContextComparison } from './experiment.js';
 import { scanRun } from '@mors-rp/bench-metrics';
 import { illustration, logo, themeHead } from './stage.js';
@@ -373,6 +373,7 @@ function render(
   result?: Placement,
   replies?: ReplyEvidence,
   compare?: (v: View) => string,
+  challenge?: (v: View) => string,
 ) {
   const feedback = jurySection(v, jury);
   const notes = v.attempts.map(findings);
@@ -383,12 +384,12 @@ function render(
 <title>${esc(v.title)} · MORS Creator Lab</title>${themeHead}<style>${css}</style></head>
 <body id="top"><header><div class="wrap bar">
 <a class="brand" href="#top" aria-label="MORS Creator Lab">${logo}<span>Creator Lab</span></a>
-<nav aria-label="Report sections"><a href="#top">Overview</a><a href="#models">Models</a>${compare ? '<a href="#experiment">Experiment</a>' : ''}${feedback ? '<a href="#jury">Jury</a>' : ''}<a href="#tips">Suggestions</a><a href="#turns">Turns</a></nav>
+<nav aria-label="Report sections"><a href="#top">Overview</a><a href="#models">Models</a>${compare ? '<a href="#experiment">Experiment</a>' : ''}${challenge ? '<a href="#long-context">Long Context</a>' : ''}${feedback ? '<a href="#jury">Jury</a>' : ''}<a href="#tips">Suggestions</a><a href="#turns">Turns</a></nav>
 <button id="print" type="button">${icon('printer')}Print / PDF</button></div></header>
 <main class="wrap"><div class="hero"><div class="heading"><div class="eyebrow">Personal report</div><h1>${esc(v.title)}</h1>
 <div class="meta">${author}<span>${icon('layers')}${noun(v.scenarios.length, 'scenario')}</span><span>${icon('chart')}${noun(v.models.length, 'model')}</span></div></div>
 <div class="scene" aria-hidden="true">${illustration}</div></div>
-${placement(result)}${overview(v)}${charts(v)}${comparison(v)}${compare?.(v) ?? ''}${feedback}${recommendations(v, notes)}${review(v, notes, jury, replies)}
+${placement(result)}${overview(v)}${charts(v)}${comparison(v)}${compare?.(v) ?? ''}${challenge?.(v) ?? ''}${feedback}${recommendations(v, notes)}${review(v, notes, jury, replies)}
 <footer>MORS Bench · Creator Lab <span>Automated checks do not assess writing quality.</span></footer></main>
 <script>${client}</script></body></html>`;
 }
@@ -408,6 +409,7 @@ export function renderReport(
     undefined,
     replies,
     contextComparison(data, replies, experiment),
+    longComparison(data, replies, experiment),
   );
 }
 
@@ -423,8 +425,9 @@ export function renderBatch(
   checkSource(data.source_digest, replies);
   const jury = validateJury(data, feedback);
   const compare = contextComparison(data, replies, experiment);
+  const challenge = longComparison(data, replies, experiment);
   return participants(manifest).map(({ id, ...options }) => ({
     filename: id + '.report.html',
-    html: render(view(data, options), jury, placements?.get(id), replies, compare),
+    html: render(view(data, options), jury, placements?.get(id), replies, compare, challenge),
   }));
 }

@@ -35,8 +35,15 @@ import { collect, JudgeError, type Key, type Ballot } from '@mors-rp/bench-judge
 import { ReportError } from '@mors-rp/bench-report';
 import { MetricsError, validateExpectations, type Expectations, type Report } from '@mors-rp/bench-metrics';
 import { summarize } from './standings.js';
-import { ContestError, planContest, runContest, finishContest, experimentFile } from './contest.js';
-import { json, experimentSuite, type ContextExperiment } from './plan.js';
+import {
+  ContestError,
+  planContest,
+  runContest,
+  finishContest,
+  experimentFile,
+  challengeFiles,
+} from './contest.js';
+import { json, experimentSuite, validateChallenge, type ContextExperiment } from './plan.js';
 import { type Profile, type SavedEntry, type SavedReview, type LinkKind, mergeLinks } from './profiles.js';
 import {
   type Invitations,
@@ -104,10 +111,18 @@ const validate = new Ajv({ ownProperties: true }).compile<Draft>(
       minimum: positive,
       includeReplies: { type: 'boolean' },
       includeRequests: { type: 'boolean' },
-      contextExperiment: object({
-        model_id: id,
-        context_tokens: { type: 'integer', minimum: 2, maximum: 2147483647 },
-      }),
+      contextExperiment: object(
+        {
+          model_id: id,
+          context_tokens: { type: 'integer', minimum: 2, maximum: 2147483647 },
+          challenge: object({
+            id,
+            turns: list({ type: 'string', pattern: '\\S', maxLength: 50000 }, 1),
+            checks: list({ type: 'object' }),
+          }),
+        },
+        ['model_id', 'context_tokens'],
+      ),
       seeds: { ...list({ type: 'integer', minimum: 0, maximum: 2147483647 }, 1, 100), uniqueItems: true },
       models: list({ type: 'object' }, 0, 100),
       entries: list(object({ ...files, id, title: label, author: label }, ['id', 'title'])),
@@ -150,6 +165,7 @@ type Progress = {
   error?: string;
   stopping?: boolean;
   experiment?: { total: number; done: number; errors: number };
+  challenge?: { total: number; done: number; errors: number };
 };
 const example = (name: string) => new URL('../examples/' + name, import.meta.url);
 const neutral = new URL('../organizer/neutral.mors.json', import.meta.url);
@@ -259,6 +275,7 @@ function setup(dir: string, d: Draft, replacement?: Expectations | null) {
         ],
   });
   experimentSuite(template, d.contextExperiment);
+  if (d.contextExperiment?.challenge) validateChallenge(template, d.contextExperiment.challenge);
   const contest = {
     ...(d.contextExperiment && { context_experiment: d.contextExperiment }),
     format: 'mors.bench.contest',
@@ -459,6 +476,13 @@ function initialProgress(d: Draft): Progress {
     total: count,
     done: 0,
     errors: 0,
+    ...(d.contextExperiment?.challenge && {
+      challenge: {
+        total: 2 * d.entries.length * d.seeds.length * d.contextExperiment.challenge.turns.length,
+        done: 0,
+        errors: 0,
+      },
+    }),
     ...(d.contextExperiment && { experiment: { total: count / d.models.length, done: 0, errors: 0 } }),
   };
 }
@@ -1193,14 +1217,23 @@ export class Workspace {
         progress.experiment.done = extra.successful_turns;
         progress.experiment.errors = extra.failed_attempts;
       }
+      if (progress.challenge)
+        for (const file of Object.values(challengeFiles)) {
+          if (!existsSync(join(round, file))) continue;
+          const oldRun = await inspect(join(round, file));
+          progress.challenge.done += oldRun.successful_turns;
+          progress.challenge.errors += oldRun.failed_attempts;
+        }
     }
     const stop = new AbortController();
     const record = () => save(join(dir, 'progress.json'), progress);
-    const onTurn = (row: Turn, experimental = false) => {
-      const counts = experimental ? progress.experiment! : progress;
+    const onTurn = (row: Turn, mode?: 'experiment' | keyof typeof challengeFiles) => {
+      const counts = mode === 'experiment' ? progress.experiment! : mode ? progress.challenge! : progress;
       const { model_id, scenario_id, turn, result } = row;
       progress.last = [
-        experimental ? model_id + ' (unscored)' : model_id,
+        mode
+          ? model_id + (mode === 'experiment' ? ' (unscored)' : ' · Long Context Challenge · ' + mode)
+          : model_id,
         scenario_id,
         'turn ' + turn,
         result.status === 'ok' ? 'OK' : result.error,
@@ -1220,7 +1253,8 @@ export class Workspace {
       resume,
       signal: stop.signal,
       onTurn,
-      onExperimentTurn: (row) => onTurn(row, true),
+      onExperimentTurn: (row) => onTurn(row, 'experiment'),
+      onChallengeTurn: (row, window) => onTurn(row, window),
     })
       .then(({ summary, sheets }) => {
         progress.done = summary.successful_turns;
