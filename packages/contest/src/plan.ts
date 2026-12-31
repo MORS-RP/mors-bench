@@ -11,7 +11,9 @@ type Entry = {
   author?: string;
   mors: Partial<Pick<MorsConfig, 'preset' | 'card' | 'lorebooks'>>;
 };
+export type ContextExperiment = { model_id: string; context_tokens: number };
 interface Manifest {
+  context_experiment?: ContextExperiment;
   format: 'mors.bench.contest';
   version: '0.1';
   title: string;
@@ -71,6 +73,18 @@ export function readSnapshot(path: string): Snapshot {
   };
 }
 
+// A separate journal lets the same model ID keep its own history at each window.
+// Only Ollama exposes a per-request context window to the runner.
+export function experimentSuite(suite: Suite, settings?: ContextExperiment) {
+  if (!settings) return;
+  const model = suite.models.find((m) => m.id === settings.model_id);
+  if (!model || model.api !== 'ollama.chat' || !model.context_tokens)
+    throw new ContestError('Choose an Ollama profile with a fixed context for the experiment.');
+  if (settings.context_tokens <= model.context_tokens)
+    throw new ContestError('Experimental context must exceed the scored context.');
+  return parseSuite({ ...suite, models: [{ ...model, context_tokens: settings.context_tokens }] });
+}
+
 // Derive the roster from one template. Entry assets can never override turns, seeds or model settings.
 export function expand(snapshot: Snapshot) {
   const { dir, expectations } = snapshot;
@@ -108,6 +122,7 @@ export function expand(snapshot: Snapshot) {
   return {
     suite,
     participants,
+    experiment: experimentSuite(suite, manifest.context_experiment),
     checks,
     judges: manifest.judges,
     includeReplies: manifest.include_replies === true,
@@ -118,7 +133,7 @@ export function expand(snapshot: Snapshot) {
 }
 export type Plan = ReturnType<typeof expand>;
 export async function planContest(path: string) {
-  const { suite, participants, judges, minReviews } = expand(readSnapshot(path));
+  const { suite, participants, judges, minReviews, experiment } = expand(readSnapshot(path));
   const counts = await validateSuite(suite);
   return {
     ...counts,
@@ -127,5 +142,12 @@ export async function planContest(path: string) {
     judges,
     min_reviews: minReviews,
     replies_per_sheet: counts.turns,
+    ...(experiment && {
+      experiment: {
+        model_id: experiment.models[0]!.id,
+        context_tokens: experiment.models[0]!.context_tokens!,
+        ...(await validateSuite(experiment)),
+      },
+    }),
   };
 }

@@ -263,3 +263,32 @@ footer{padding:28px 4px 42px}
 @media screen and (max-width:390px){
   .bar .brand span{display:none}
 }
+/* Optional, private comparison. Its details never participate in jury turn filters. */
+.experiment{border-top:4px solid var(--accent)}
+.experiment h2{margin:12px 0}
+.experiment p{line-height:1.55;color:var(--copy)}
+.experiment .caption{margin-top:5px;color:var(--muted)}
+.experiment .changed{padding:10px 0 16px;font-size:14px}.experiment .changed strong{color:var(--ink)}
+.experiment .incomplete{color:var(--amber);margin-top:8px}
+.experiment table{width:100%;table-layout:fixed;border-collapse:collapse;margin:20px 0;font-size:15px}
+.experiment th,.experiment td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:normal}
+.experiment th:first-child{text-align:left;width:42%}
+.experiment thead th{background:var(--raised)}
+.experiment tr>:last-child,.pair-evidence article+article h3{color:var(--accent)}
+.context-pair{border-top:1px solid var(--line)}
+.context-pair summary{cursor:pointer;padding:14px 0;line-height:1.6;font-size:15px}
+.context-pair summary span{margin-left:16px;color:var(--copy)}
+.context-pair small{float:right;color:var(--muted)}
+.context-pair[open]{background:var(--raised);padding:0 12px}
+.pair-evidence{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:8px 0 18px;font-size:14px}
+.pair-evidence h3{margin-bottom:10px}
+.pair-evidence .facts{gap:4px;flex-wrap:wrap}
+.pair-evidence .facts span{background:var(--low)}
+@media(max-width:720px){
+.experiment th,.experiment td{font-size:13px;padding:10px 4px}
+.experiment th:first-child{width:38%}
+.context-pair summary span{display:block;margin-left:0}
+.context-pair small{float:none}
+.pair-evidence{grid-template-columns:minmax(0,1fr)}
+}
+@media print{.experiment{break-inside:auto}.experiment table{break-inside:avoid}.context-pair:not([open]){display:none}}

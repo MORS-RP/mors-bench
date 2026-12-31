@@ -44,6 +44,8 @@ async function main() {
       out: v.out,
       resume: !!v.resume,
       signal: abort.signal,
+      onExperimentTurn: ({ model_id, scenario_id, seed, turn, result }) =>
+        console.error('Unscored context experiment', model_id, scenario_id, seed, turn, result.status),
       onTurn: ({ model_id, scenario_id, seed, turn, result }) =>
         console.error(model_id, scenario_id, seed, turn, result.status === 'ok' ? 'ok' : result.error),
     });

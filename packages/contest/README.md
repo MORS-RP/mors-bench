@@ -167,6 +167,16 @@ Preview works even before the first ballot arrives. The final command requires a
 
 ## Prepare a real contest
 
+### Optional context experiment
+
+In **Models → Context experiment**, choose one scored Ollama profile and a larger context window. For example, select an 8,192-token profile and enter 16,384. Choose **Off** to remove the comparison. The organizer shows the extra generation cost separately from the workload per juror.
+
+For the CLI, set `"context_experiment": { "model_id": "local", "context_tokens": 16384 }` in the contest manifest. The model ID must match an Ollama profile with a smaller, explicit context. The experiment reuses the same model, assets, scenarios, seeds, sampling parameters and output cap. Each conversation starts fresh with its own history. Keep `context-experiment.jsonl` private alongside the scored journal and resume the round as usual after a pause.
+
+Only the original journal feeds the jury, rankings and technical totals. A failed experimental request leaves unmatched turns out of the comparison. Personal reports pair successful turns by entry, scene, seed and turn, under the same text visibility settings as the scored run. The separate comparison never awards points.
+
+### Manifest
+
 Create an organizer-owned [manifest](schemas/contest.schema.json) and a shared [Runner suite](examples/suite.json). Use [local model profiles](../runner/README.md#run-local-models) with installed model names. The manifest selects assets explicitly. Review each submitted file before adding its path.
 
 ```json

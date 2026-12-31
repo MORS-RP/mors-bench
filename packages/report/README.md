@@ -85,3 +85,7 @@ Reports, jury sheets and standings share the MORS coastal artwork and [Nunito](a
 ### Technical checks and warnings
 
 The technical pass rate excludes diagnostics, unknowns and missing turns. Each model shows its warning count separately. Filter turns by technical errors or warnings. A turn with both appears in both filters. Direct speech is labeled in the evidence. The optional reply view uses the stored reply after MORS processing.
+
+## Private context comparison
+
+Contest can pass a final `{ metrics, replies? }` argument to `renderReport` or `renderBatch`. Use an extra run of one scored profile with a larger context and the same suite, scenario IDs, seeds and output limit. If dialogue is enabled, read evidence from each respective journal with identical visibility settings. Each recipient sees only their own matched turns. Experimental results stay separate from the scored overview, jury feedback and technical totals. The report shows any missing comparisons and the number of replies whose exact text changed.

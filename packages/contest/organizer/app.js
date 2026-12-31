@@ -521,7 +521,7 @@ function settings() {
    ${option('turns', 'Full turns · user request and model reply', content)}
  </select></label>
  ${help('Checks and feedback are always included. Full turns show each author the test messages and replies for their entry. Review private reports before finalizing.')}</fieldset>
- ${help('Every model uses the same scenes and seeds. Each juror receives every reply. All ballots must be returned before finalizing.')}`,
+ ${help('Every model uses the same scenes and seeds. Each juror receives every scored reply. All ballots must be returned before finalizing.')}`,
     editable() ? 'Save settings' : 'Done',
     async (v) => {
       if (!editable()) return;
@@ -802,10 +802,60 @@ function modelPage() {
       editable() ? btn('model', 'Add manually', 'plus') : '',
       selected || help('Select installed models below or connect a local OpenAI-compatible endpoint.'),
     ) +
+    experimentPanel() +
     discover +
     '</div>' +
     sidebar()
   );
+}
+function experimentalProfiles() {
+  return d().models.filter((m) => m.api === 'ollama.chat' && m.context_tokens);
+}
+function experimentPanel() {
+  const x = d().contextExperiment;
+  const base = experimentalProfiles().find((m) => m.id === x?.model_id);
+  const title = base
+    ? esc(base.id) + ' · ' + base.context_tokens + ' vs ' + x.context_tokens + ' tokens'
+    : 'Off';
+  return block(
+    'Context experiment',
+    editable() && experimentalProfiles().length
+      ? btn('experiment', x ? 'Edit experiment' : 'Set up', 'edit')
+      : '',
+    '<strong>' +
+      title +
+      '</strong>' +
+      help(
+        base
+          ? 'Each entry gets a private comparison. Only the original context goes to the jury and standings.'
+          : 'Select an Ollama profile to compare its scored run with a larger context in private reports.',
+      ),
+  );
+}
+function experimentForm() {
+  const draft = d(),
+    x = draft.contextExperiment;
+  const profiles = experimentalProfiles();
+  const id = x?.model_id ?? profiles[0].id;
+  form(
+    'Context experiment',
+    `<label class="field">Scored profile<select name="baseline">
+      ${option('', 'Off', id)}
+      ${profiles.map((m) => option(m.id, m.id + ' · ' + m.context_tokens + ' tokens', id)).join('')}
+    </select></label>
+    ${num('Experimental context tokens', 'window', x?.context_tokens ?? 16384, 2, 2147483647)}
+    ${help('Uses the same files, player turns, seeds and generation settings. The extra replies stay out of scoring. Your private report settings apply to both runs.')}`,
+    'Save experiment',
+    async (v) => {
+      const updated = { ...draft };
+      if (v.baseline) updated.contextExperiment = { model_id: v.baseline, context_tokens: +v.window };
+      else delete updated.contextExperiment;
+      await save(updated, 'Experiment saved');
+    },
+  );
+  $('#modal [name=baseline]').onchange = (e) => {
+    $('#modal [name=window]').disabled = !e.target.value;
+  };
 }
 function model(i, local) {
   const draft = d(),
@@ -851,7 +901,13 @@ function model(i, local) {
       const models = [...draft.models];
       if (m) models[i] = profile;
       else models.push(profile);
-      await save({ ...draft, models }, m ? 'Profile saved' : 'Model selected');
+      const updated = { ...draft, models };
+      if (m && draft.contextExperiment?.model_id === m.id) {
+        if (profile.api !== 'ollama.chat')
+          throw Error('Turn off the context experiment before switching API.');
+        updated.contextExperiment = { ...draft.contextExperiment, model_id: profile.id };
+      }
+      await save(updated, m ? 'Profile saved' : 'Model selected');
     },
   );
   $('#modal [name=api]').onchange = (e) => {
@@ -978,6 +1034,13 @@ function runPage() {
       '',
       `<div class="run-status" role="status"><b>${p.done} / ${p.total} replies</b><span>${noun(p.errors, 'failed attempt')}</span></div>
  <progress value="${p.done}" max="${p.total || 1}"></progress>
+ ${
+   p.experiment
+     ? `<div class="run-status"><b>Unscored · ${p.experiment.done} / ${p.experiment.total} replies</b><span>${noun(p.experiment.errors, 'failed attempt')}</span></div>
+ <progress aria-label="Context experiment" value="${p.experiment.done}" max="${p.experiment.total || 1}"></progress>
+ ${help(esc(draft.contextExperiment.model_id) + ' · ' + draft.contextExperiment.context_tokens + ' tokens · private reports only')}`
+     : ''
+ }
  ${p.last ? help(esc(p.last)) : ''}${p.error ? `<p class="warning">${esc(p.error)}</p>` : ''}
  ${facts([
    ['Model profiles', draft.models.map((m) => esc(m.id)).join(', ') || 'None selected'],
@@ -1008,6 +1071,16 @@ async function review() {
       ['Models', p.models],
       ['Conversations', p.conversations],
       ['Replies per juror', p.replies_per_sheet],
+      ...(p.experiment
+        ? [
+            [
+              'Unscored experiment',
+              esc(p.experiment.model_id) + ' · ' + p.experiment.context_tokens + ' tokens',
+            ],
+            ['Extra replies for private reports', p.experiment.turns],
+            ['Total replies to generate', p.turns + p.experiment.turns],
+          ]
+        : []),
       ['Jurors', p.judges],
       ['Ratings required per reply', p.min_reviews],
     ]) +
@@ -1035,7 +1108,7 @@ function awaitRun(title) {
     blank(
       'clock',
       'Waiting for replies',
-      'Blind sheets and reports become available when all model turns have succeeded.',
+      'Blind sheets become available after the scored replies succeed and any context experiment finishes.',
       btn('tab', 'Go to run', 'run', 'primary', 'run'),
     ),
   );
@@ -1259,6 +1332,8 @@ function remove(type, i) {
   const group = { entry: 'entries', model: 'models', scene: 'scenes' }[type];
   const values = d()[group],
     row = values[i];
+  if (type === 'model' && d().contextExperiment?.model_id === row.id)
+    throw Error('Turn off the context experiment or choose another profile before removing this model.');
   const count = type === 'scene' ? checkCount(savedChecks().filter((c) => c.scenario_id === row.id)) : 0;
   danger(
     'Remove ' + type + '?',
@@ -1360,6 +1435,9 @@ document.addEventListener('click', (e) => {
     }
     case 'entry':
       entry(i);
+      break;
+    case 'experiment':
+      experimentForm();
       break;
     case 'model':
       model(i);

@@ -1,5 +1,6 @@
 import {
   existsSync,
+  createReadStream,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -7,6 +8,7 @@ import {
   writeFileSync,
   unlinkSync,
 } from 'node:fs';
+import { createInterface } from 'node:readline';
 import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -31,10 +33,21 @@ function newDir(path: string) {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   mkdirSync(path, { mode: 0o700 });
 }
-function seal(snapshot: unknown, key: unknown) {
+function seal(snapshot: unknown, key: unknown, experimentDigest?: string) {
   return createHash('sha256')
-    .update(JSON.stringify([snapshot, key]))
+    .update(JSON.stringify(experimentDigest ? [snapshot, key, experimentDigest] : [snapshot, key]))
     .digest('hex');
+}
+export const experimentFile = 'context-experiment.jsonl';
+async function manifest(path: string) {
+  const stream = createReadStream(path, 'utf8');
+  try {
+    for await (const line of createInterface({ input: stream, crlfDelay: Infinity }))
+      return JSON.parse(line) as { assets: unknown; suite: unknown };
+    throw new ContestError('Missing run header');
+  } finally {
+    stream.destroy();
+  }
 }
 const planFile = 'plan.contest-private.json';
 const keyFile = 'private.judge-key.json';
@@ -45,6 +58,7 @@ export interface RunOptions {
   resume?: boolean;
   signal?: AbortSignal;
   onTurn?: (row: Turn) => void;
+  onExperimentTurn?: (row: Turn) => void;
 }
 export async function runContest(file: string, options: RunOptions) {
   const snapshot = readSnapshot(file);
@@ -58,6 +72,7 @@ export async function runContest(file: string, options: RunOptions) {
       throw new ContestError('Contest plan changed. Start a new round.');
   } else {
     await validateSuite(plan.suite);
+    if (plan.experiment) await validateSuite(plan.experiment);
     newDir(root);
     save(join(root, planFile), snapshot);
   }
@@ -72,6 +87,25 @@ export async function runContest(file: string, options: RunOptions) {
       ...(options.onTurn && { onTurn: options.onTurn }),
     });
     if (summary.failed || summary.pending || options.signal?.aborted) return { summary, sheets: 0 };
+    // Never pass the experiment journal to Judge, standings or the official progress counter.
+    // Failed experimental conversations leave gaps in the paired comparison, not in jury sheets.
+    let experiment;
+    let experimentDigest: string | undefined;
+    if (plan.experiment) {
+      const out = join(root, experimentFile);
+      experiment = await runSuite(plan.experiment, {
+        out,
+        resume: !!options.resume && existsSync(out),
+        ...(options.signal && { signal: options.signal }),
+        ...(options.onExperimentTurn && { onTurn: options.onExperimentTurn }),
+      });
+      if (options.signal?.aborted) return { summary, sheets: 0, experiment };
+      const main = await manifest(journal),
+        extra = await manifest(out);
+      if (!isDeepStrictEqual(main.assets, extra.assets) || !isDeepStrictEqual(extra.suite, plan.experiment))
+        throw new ContestError('Experimental inputs differ from the scored run');
+      experimentDigest = (await analyze(out, plan.checks)).source_digest;
+    }
     const metrics = await analyze(journal, plan.checks);
     const { key, sheets } = await prepare(journal, { judges: plan.judges });
     if (key.source_digest !== metrics.source_digest || key.packets[0]!.items.length !== summary.turns)
@@ -82,10 +116,10 @@ export async function runContest(file: string, options: RunOptions) {
     newDir(join(temp, 'returned'));
     for (const sheet of sheets) save(join(temp, 'sheets', sheet.filename), sheet.html);
     save(join(temp, keyFile), key);
-    save(join(temp, sealFile), { digest: seal(snapshot, key) });
+    save(join(temp, sealFile), { digest: seal(snapshot, key, experimentDigest) });
     save(join(temp, 'run.metrics.json'), metrics);
     renameSync(temp, review);
-    return { summary, sheets: sheets.length };
+    return { summary, sheets: sheets.length, ...(experiment && { experiment }) };
   } finally {
     unlinkSync(lock);
   }
@@ -122,9 +156,13 @@ export async function finishContest(
   const review = join(round, 'review');
   const snapshot = json(join(round, planFile)) as Snapshot;
   const key = json(join(review, keyFile));
-  if (!isDeepStrictEqual({ digest: seal(snapshot, key) }, json(join(review, sealFile))))
-    throw new ContestError('Contest plan or organizer key changed after sheet generation');
   const plan = expand(snapshot);
+  const extraPath = join(round, experimentFile);
+  const extra = plan.experiment ? await analyze(extraPath, plan.checks) : undefined;
+  if (!isDeepStrictEqual({ digest: seal(snapshot, key, extra?.source_digest) }, json(join(review, sealFile))))
+    throw new ContestError(
+      'Contest plan or organizer key changed after sheet generation, or the experiment no longer matches',
+    );
   const returned = join(review, 'returned');
   const names = readdirSync(returned, { withFileTypes: true }).filter((f) => !f.name.startsWith('.'));
   if (names.some((f) => !f.isFile() || !f.name.endsWith('.ballot.json')))
@@ -141,7 +179,13 @@ export async function finishContest(
   const replies = plan.includeReplies
     ? await readReplies(join(round, 'run.jsonl'), { includeRequests: plan.includeRequests })
     : undefined;
-  const reports = renderBatch(metrics, plan.participants, jury, placements, replies);
+  const comparison = extra && {
+    metrics: extra,
+    ...(plan.includeReplies && {
+      replies: await readReplies(extraPath, { includeRequests: plan.includeRequests }),
+    }),
+  };
+  const reports = renderBatch(metrics, plan.participants, jury, placements, replies, comparison);
   const table = renderStandings(result);
   newDir(out);
   newDir(join(out, 'reports'));

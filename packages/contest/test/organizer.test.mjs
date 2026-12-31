@@ -1623,9 +1623,14 @@ test(
     const draft = { ...s.draft, models: [model] };
     const expectations = structuredClone(original);
     Object.assign(expectations.checks[0], {
-      contains: ['A reply'], excludes: ['never said'], exact_answer: 'A reply',
-      contains_any: [['reply', 'answer']], occurrence_count: [{ phrase: 'reply', min: 1, max: 1 }],
-      word_count: { min: 1, max: 3 }, line_count: { max: 1 }, memory_recall: ['reply'],
+      contains: ['A reply'],
+      excludes: ['never said'],
+      exact_answer: 'A reply',
+      contains_any: [['reply', 'answer']],
+      occurrence_count: [{ phrase: 'reply', min: 1, max: 1 }],
+      word_count: { min: 1, max: 3 },
+      line_count: { max: 1 },
+      memory_recall: ['reply'],
     });
     expectations.checks[0].options = [{ kind: 'exact_answer', scope: 'speech', severity: 'warning' }];
     expectations.checks[1].cross_turn_repetition = 8;
@@ -1720,5 +1725,37 @@ test(
     const result = await req('save', { draft, expectations: original }, repaired);
     assert.equal(result.draft.scenes[0].turns[0], 'An edited message');
     assert.equal(result.draft.checks, repaired.draft.checks);
+  }),
+);
+
+test(
+  'unscored context experiment survives draft validation and shows separate model costs',
+  fixture(async ({ s, model, req, ws }) => {
+    const draft = {
+      ...s.draft,
+      models: [{ ...model, api: 'ollama.chat', context_tokens: 8192 }],
+      contextExperiment: { model_id: model.id, context_tokens: 16384 },
+    };
+    const saved = await req('save', { draft });
+    assert.deepEqual((await ws.state(s.id)).draft.contextExperiment, draft.contextExperiment);
+    const plan = await req('plan', {}, saved);
+    assert.equal(plan.turns, 4);
+    assert.equal(plan.replies_per_sheet, 4);
+    assert.equal(plan.experiment.turns, 4);
+    assert.equal(saved.progress.total, 4);
+    assert.equal(saved.progress.experiment.total, 4);
+    await assert.rejects(req('save', { draft: { ...draft, models: [] } }, saved), /Ollama/);
+    await assert.rejects(
+      req(
+        'save',
+        { draft: { ...draft, contextExperiment: { ...draft.contextExperiment, context_tokens: 8192 } } },
+        saved,
+      ),
+      /exceed/,
+    );
+    delete draft.contextExperiment;
+    const disabled = await req('save', { draft }, saved);
+    assert.equal(disabled.progress.experiment, undefined);
+    assert.equal((await req('plan', {}, disabled)).experiment, undefined);
   }),
 );

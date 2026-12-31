@@ -6,11 +6,13 @@ The root workspace stays private. The five packages below make up a Creator Lab 
 | --- | --- | --- | --- |
 | 1 | `@mors-rp/bench-runner` | 0.2.2 | `bench-runner-v0.2.2` |
 | 2 | `@mors-rp/bench-metrics` | 0.5.0 | `bench-metrics-v0.5.0` |
-| 3 | `@mors-rp/bench-report` | 0.7.0 | `bench-report-v0.7.0` |
+| 3 | `@mors-rp/bench-report` | 0.8.0 | `bench-report-v0.8.0` |
 | 4 | `@mors-rp/bench-judge` | 0.9.0 | `bench-judge-v0.9.0` |
-| 5 | `@mors-rp/bench-contest` | 0.19.0 | `bench-contest-v0.19.0` |
+| 5 | `@mors-rp/bench-contest` | 0.20.0 | `bench-contest-v0.20.0` |
 
-The release for direct speech checks, diagnostic warnings and full turns in private reports stages only Metrics 0.5.0, Report 0.7.0 and Contest 0.19.0, in that order. Runner 0.2.2 and Judge 0.9.0 are already published. Judge 0.9.0 keeps its original exact dependencies on Metrics 0.3.2 and Report 0.5.0. The installed-package test exercises the full jury round with these pinned versions and verifies that player requests and model replies stay out of public standings.
+The private context comparison release stages only Report 0.8.0 and Contest 0.20.0. Approve Report first because Contest pins that version. Runner 0.2.2, Metrics 0.5.0 and Judge 0.9.0 are already published. Judge keeps its original exact dependencies on Metrics 0.3.2 and Report 0.5.0.
+
+The contest tests cover separate experiment journals, resuming a partial run, private paired turns and missing replies. Only scored turns enter blind review, coverage totals and standings.
 
 ## Local preparation
 

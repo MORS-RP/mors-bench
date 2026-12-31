@@ -35,8 +35,8 @@ import { collect, JudgeError, type Key, type Ballot } from '@mors-rp/bench-judge
 import { ReportError } from '@mors-rp/bench-report';
 import { MetricsError, validateExpectations, type Expectations, type Report } from '@mors-rp/bench-metrics';
 import { summarize } from './standings.js';
-import { ContestError, planContest, runContest, finishContest } from './contest.js';
-import { json } from './plan.js';
+import { ContestError, planContest, runContest, finishContest, experimentFile } from './contest.js';
+import { json, experimentSuite, type ContextExperiment } from './plan.js';
 import { type Profile, type SavedEntry, type SavedReview, type LinkKind, mergeLinks } from './profiles.js';
 import {
   type Invitations,
@@ -87,6 +87,7 @@ type Draft = {
   minimum: number;
   includeReplies?: boolean;
   includeRequests?: boolean;
+  contextExperiment?: ContextExperiment;
   seeds: number[];
   models: Model[];
   entries: (Assets & { id: string; title: string; author?: string })[];
@@ -103,6 +104,10 @@ const validate = new Ajv({ ownProperties: true }).compile<Draft>(
       minimum: positive,
       includeReplies: { type: 'boolean' },
       includeRequests: { type: 'boolean' },
+      contextExperiment: object({
+        model_id: id,
+        context_tokens: { type: 'integer', minimum: 2, maximum: 2147483647 },
+      }),
       seeds: { ...list({ type: 'integer', minimum: 0, maximum: 2147483647 }, 1, 100), uniqueItems: true },
       models: list({ type: 'object' }, 0, 100),
       entries: list(object({ ...files, id, title: label, author: label }, ['id', 'title'])),
@@ -144,6 +149,7 @@ type Progress = {
   last?: string;
   error?: string;
   stopping?: boolean;
+  experiment?: { total: number; done: number; errors: number };
 };
 const example = (name: string) => new URL('../examples/' + name, import.meta.url);
 const neutral = new URL('../organizer/neutral.mors.json', import.meta.url);
@@ -252,7 +258,9 @@ function setup(dir: string, d: Draft, replacement?: Expectations | null) {
           },
         ],
   });
+  experimentSuite(template, d.contextExperiment);
   const contest = {
+    ...(d.contextExperiment && { context_experiment: d.contextExperiment }),
     format: 'mors.bench.contest',
     version: '0.1',
     title: d.title,
@@ -445,6 +453,15 @@ type Command = CoverUpdate & {
   replace?: number;
   preview: boolean;
 };
+function initialProgress(d: Draft): Progress {
+  const count = total(d);
+  return {
+    total: count,
+    done: 0,
+    errors: 0,
+    ...(d.contextExperiment && { experiment: { total: count / d.models.length, done: 0, errors: 0 } }),
+  };
+}
 function total(d: Draft) {
   return (
     d.entries.length * d.models.length * d.seeds.length * d.scenes.reduce((n, s) => n + s.turns.length, 0)
@@ -504,8 +521,7 @@ function build(dir: string, d: Draft) {
 }
 export class Workspace {
   private active?:
-    | { id: string; stop: AbortController; progress: Progress; finished: Promise<void> }
-    | undefined;
+    { id: string; stop: AbortController; progress: Progress; finished: Promise<void> } | undefined;
   private busy = false;
   private readonly feedbackCache = new Map<string, { digest: string; value: ReturnType<typeof feedback> }>();
   private readonly links = new Map<string, { id: string; number: number }>();
@@ -596,7 +612,7 @@ export class Workspace {
       // Drafts from earlier versions may have dangling checks. Keep them recoverable.
       checksError = userError(e);
     }
-    let progress: Progress = { total: total(s.draft), done: 0, errors: 0 };
+    let progress: Progress = initialProgress(s.draft);
     if (this.active?.id === id) progress = this.active.progress;
     else if (stage !== 'draft' && existsSync(join(dir, 'progress.json')))
       progress = json(join(dir, 'progress.json')) as Progress;
@@ -1167,24 +1183,30 @@ export class Workspace {
       resume = hasRound(dir);
     const path = resume ? join(dir, 'manifest.json') : build(dir, s.draft);
     if (!resume) await planContest(path);
-    const progress: Progress = { total: total(s.draft), done: 0, errors: 0 };
+    const progress: Progress = initialProgress(s.draft);
     if (resume && existsSync(join(round, 'run.jsonl'))) {
       const old = await inspect(join(round, 'run.jsonl'));
       progress.done = old.successful_turns;
       progress.errors = old.failed_attempts;
+      if (progress.experiment && existsSync(join(round, experimentFile))) {
+        const extra = await inspect(join(round, experimentFile));
+        progress.experiment.done = extra.successful_turns;
+        progress.experiment.errors = extra.failed_attempts;
+      }
     }
     const stop = new AbortController();
     const record = () => save(join(dir, 'progress.json'), progress);
-    const onTurn = (row: Turn) => {
+    const onTurn = (row: Turn, experimental = false) => {
+      const counts = experimental ? progress.experiment! : progress;
       const { model_id, scenario_id, turn, result } = row;
       progress.last = [
-        model_id,
+        experimental ? model_id + ' (unscored)' : model_id,
         scenario_id,
         'turn ' + turn,
         result.status === 'ok' ? 'OK' : result.error,
       ].join(' · ');
-      if (result.status === 'ok') progress.done++;
-      else progress.errors++;
+      if (result.status === 'ok') counts.done++;
+      else counts.errors++;
       record();
     };
     if (s.intake) {
@@ -1193,7 +1215,13 @@ export class Workspace {
     }
     revision(dir, s);
     record();
-    const finished = runContest(path, { out: round, resume, signal: stop.signal, onTurn })
+    const finished = runContest(path, {
+      out: round,
+      resume,
+      signal: stop.signal,
+      onTurn,
+      onExperimentTurn: (row) => onTurn(row, true),
+    })
       .then(({ summary, sheets }) => {
         progress.done = summary.successful_turns;
         if (!sheets)

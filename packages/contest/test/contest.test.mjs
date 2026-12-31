@@ -3,7 +3,8 @@ import test from 'node:test';
 import { cpSync, existsSync, readFileSync, statSync, writeFileSync, renameSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { bench, header } from '../../endpoint/test/helpers.mjs';
+import { createServer } from 'node:http';
+import { bench, header, listen, close } from '../../endpoint/test/helpers.mjs';
 import { planContest, runContest, finishContest } from '../dist/contest.js';
 
 const txt = (f) => readFileSync(f, 'utf8');
@@ -331,4 +332,137 @@ test(
         /How can I get to Rose Island|Private model text/,
       );
   }),
+);
+
+async function ollama(fn) {
+  const calls = [];
+  const server = createServer(async (req, res) => {
+    let source = '';
+    for await (const chunk of req) source += chunk;
+    const body = JSON.parse(source);
+    calls.push(body);
+    const { num_ctx, seed } = body.options;
+    if (num_ctx === 16384 && seed === 82) {
+      res.writeHead(503).end();
+      return;
+    }
+    const text =
+      (num_ctx === 16384 ? 'EXPERIMENT' : 'SCORED') + '-' + calls.length + ' <img onerror=alert(0)> [BELL 1]';
+    res.end(
+      JSON.stringify({
+        done: true,
+        done_reason: 'stop',
+        prompt_eval_count: 70,
+        eval_count: 10,
+        message: { role: 'assistant', content: text },
+      }),
+    );
+  });
+  const base_url = await listen(server);
+  try {
+    await fn(base_url, calls);
+  } finally {
+    await close(server);
+  }
+}
+
+test(
+  'experimental context is matched, resumable and kept out of sheets, rankings and other reports',
+  setup(async ({ file, manifest, suite, save, out, review, finish, key, submit }) =>
+    ollama(async (base_url, calls) => {
+      const m = suite.models[0];
+      const x = (manifest.context_experiment = { model_id: m.id, context_tokens: 16384 });
+      manifest.include_replies = true;
+      manifest.include_requests = true;
+      save();
+      await assert.rejects(planContest(file), /Ollama/);
+      Object.assign(m, {
+        api: 'ollama.chat',
+        base_url,
+        context_tokens: 8192,
+        params: { top_p: 0.88, temperature: 0.7 },
+      });
+      x.context_tokens = 8192;
+      save();
+      await assert.rejects(planContest(file), /exceed/);
+      x.context_tokens = 16384;
+      save();
+      const planned = await planContest(file);
+      assert.equal(planned.turns, 4);
+      assert.equal(planned.replies_per_sheet, 4);
+      assert.equal(planned.experiment.turns, 4);
+      const stop = new AbortController();
+      const first = await runContest(file, {
+        out,
+        signal: stop.signal,
+        onExperimentTurn: () => stop.abort(),
+      });
+      assert.equal(first.sheets, 0);
+      assert.equal(first.summary.successful_turns, 4);
+      assert.equal(first.experiment.successful_turns, 1);
+      x.context_tokens = 32768;
+      save();
+      await assert.rejects(runContest(file, { out, resume: true }), /changed/);
+      x.context_tokens = 16384;
+      save();
+      const done = await runContest(file, { out, resume: true });
+      assert.equal(done.sheets, 2);
+      assert.equal(done.experiment.successful_turns, 4);
+      assert.equal(calls.length, 8);
+      for (let i = 0; i < 4; i++) {
+        assert.equal(calls[i].options.num_ctx, 8192);
+        assert.deepEqual(calls[i + 4].options, { ...calls[i].options, num_ctx: 16384 });
+        assert.equal(calls[i + 4].model, calls[i].model);
+        if (i % 2 === 0) assert.deepEqual(calls[i + 4].messages, calls[i].messages);
+        assert.doesNotMatch(JSON.stringify(calls[i + 4]), /SCORED-/);
+      }
+      assert.equal(key().packets[0].items.length, 4);
+      assert.doesNotMatch(txt(join(review, 'sheets/sheet-001.judge.html')), /EXPERIMENT-|16384/);
+      assert.equal((await finishContest(out, { out: finish + '-preview', preview: true })).below_minimum, 4);
+      submit(0, () => 4);
+      submit(1, () => 2);
+      await finishContest(out, { out: finish });
+      const result = read(join(finish, 'results.standings.json'));
+      assert.deepEqual(result.models, [m.id]);
+      assert.ok(result.entries.every((e) => e.score === 3 && e.replies === 2 && e.rank === 1));
+      assert.doesNotMatch(txt(join(finish, 'results.standings.html')), /EXPERIMENT-|16K|16384/);
+      const a = txt(join(finish, 'reports/entry-01.report.html'));
+      assert.match(a, /8K vs 16K/);
+      assert.match(a, /2 of 2 turns matched/);
+      assert.match(a, /EXPERIMENT-5 &lt;img/);
+      assert.match(a, /SCORED-1/);
+      assert.doesNotMatch(a, /EXPERIMENT-[78]|SCORED-[34]|<img onerror/);
+      const b = txt(join(finish, 'reports/entry-02.report.html'));
+      assert.match(b, /EXPERIMENT-7/);
+      assert.doesNotMatch(b, /EXPERIMENT-[56]|SCORED-[12]/);
+      const extra = join(out, 'context-experiment.jsonl');
+      writeFileSync(extra, txt(extra).replaceAll('EXPERIMENT-5', 'UNTRUSTED-5'));
+      await assert.rejects(finishContest(out, { out: finish + '-tampered' }), /experiment/);
+    }),
+  ),
+);
+
+test(
+  'missing experimental replies cannot cost ratings or expose opted-out text',
+  setup(async ({ file, manifest, suite, save, out, finish, key, submit }) =>
+    ollama(async (base_url) => {
+      Object.assign(suite.models[0], { api: 'ollama.chat', base_url, context_tokens: 8192 });
+      suite.seeds.push(82);
+      manifest.context_experiment = { model_id: 'local', context_tokens: 16384 };
+      save();
+      const result = await runContest(file, { out });
+      assert.equal(result.summary.successful_turns, 8);
+      assert.equal(result.experiment.successful_turns, 4);
+      assert.equal(result.experiment.failed, 2);
+      assert.equal(key().packets[0].items.length, 8);
+      submit(0, () => 5);
+      submit(1, () => 5);
+      await finishContest(out, { out: finish });
+      const html = txt(join(finish, 'reports/entry-01.report.html'));
+      assert.match(html, /2 of 4 turns matched/);
+      assert.match(html, /Some experimental replies are unavailable/);
+      assert.doesNotMatch(html, /EXPERIMENT-|SCORED-|How can I get to Rose Island/);
+      assert.equal(read(join(finish, 'results.standings.json')).entries[0].score, 5);
+    }),
+  ),
 );
