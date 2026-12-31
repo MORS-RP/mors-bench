@@ -14,6 +14,7 @@ import { desktopAccess } from './desktop.js';
 const staticFiles = new Map<string, [string, string]>([
   ...stageAssets,
   ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/checks.js', ['checks.js', 'text/javascript; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/lab.css', ['lab.css', 'text/css; charset=utf-8']],
 ]);

@@ -1,0 +1,307 @@
+'use strict';
+
+// A Metrics record groups every assertion for one (scene, turn) pair.
+// Keep the rows on their turn in the dialog until the entire scene is saved.
+const checkLabels = {
+  contains: 'Reply contains',
+  excludes: 'Reply excludes',
+  delivered: 'Lore delivered',
+  absent: 'Lore absent',
+  state_after: 'State after reply',
+};
+function checkRows(record) {
+  if (!record) return [];
+  return Object.keys(checkLabels).flatMap((kind) =>
+    kind === 'state_after'
+      ? Object.entries(record.state_after ?? {}).map(([target, value]) => ({ kind, target, value }))
+      : (record[kind] ?? []).map((target) => ({ kind, target })),
+  );
+}
+function savedChecks() {
+  return state.checkEditor.document?.checks ?? [];
+}
+function indexChecks() {
+  return new Map(savedChecks().map((c) => [c.scenario_id + '/' + c.turn, c]));
+}
+function checksFor(index, id, n) {
+  return checkRows(index.get(id + '/' + n));
+}
+function checkCount(records) {
+  return records.reduce((n, c) => n + checkRows(c).length, 0);
+}
+function checkOverview() {
+  const count = checkCount(savedChecks());
+  const error = state.checkEditor.error;
+  const actions = [
+    editable() ? btn('import-checks', 'Import JSON', 'upload') : '',
+    d().checks ? link('checks', 0, 'Export JSON') : '',
+    editable() && d().checks ? mini('clear-checks', 'Clear all checks', 'trash') : '',
+  ];
+  return block(
+    'Checks',
+    '<div class="actions">' + actions.join('') + '</div>',
+    error
+      ? '<p class="check-error" role="alert">' +
+          esc(error) +
+          ' Export a backup, then replace or clear the checks to continue editing scenes.</p>'
+      : '<p class="hint">' +
+          (count
+            ? '<strong>' + noun(count, 'check') + ' on ' + noun(savedChecks().length, 'turn') + '.</strong> '
+            : editable()
+              ? 'Add a check under any player turn. '
+              : 'This contest has no checks. ') +
+          'Checks apply to every entry and model. They appear in personal reports and do not affect jury scores.</p>',
+  );
+}
+function sceneTurns(s, index, checks) {
+  return (
+    '<ol class="turns">' +
+    s.turns
+      .map((text, i) => {
+        const rows = checksFor(checks, s.id, i + 1);
+        const chips = rows
+          .map(({ kind, target, value }) => {
+            const description = target + (kind === 'state_after' ? ' = ' + JSON.stringify(value) : '');
+            return `<span class="check-chip"><b>${checkLabels[kind]}</b> ${esc(description.length > 84 ? description.slice(0, 81) + '…' : description)}</span>`;
+          })
+          .join('');
+        const actions =
+          editable() && !state.checkEditor.error
+            ? btn(
+                'turn-checks',
+                rows.length ? 'Edit checks' : 'Add check',
+                rows.length ? 'edit' : 'plus',
+                'subtle',
+                index,
+                `data-turn="${i}"`,
+              )
+            : '';
+        return `<li><div class="turn-text">${esc(text)}</div><div class="check-chips">${chips}${actions}</div></li>`;
+      })
+      .join('') +
+    '</ol>'
+  );
+}
+function option(value, text, selected) {
+  return `<option value="${esc(value)}"${value === selected ? ' selected' : ''}>${esc(text)}</option>`;
+}
+function targetField(kind, target = '') {
+  if (kind === 'contains' || kind === 'excludes')
+    return `<label class="check-field">Phrase<textarea rows="1" class="check-target" required placeholder="Word or phrase · case insensitive">${esc(target).replace(/^\n/, '\n\n')}</textarea></label>`;
+  const variable = kind === 'state_after';
+  const label = variable ? 'Variable' : 'Lore entry';
+  const choices = variable
+    ? state.checkEditor.variables.map((v) => [v.path, v.path])
+    : state.checkEditor.lore.map((v) => [v.ref, v.title ? v.title + ' · ' + v.ref : v.ref]);
+  const custom = !choices.length || (target && !choices.some(([key]) => key === target));
+  const select = choices.length
+    ? `<select class="check-choice" required>
+    <option value="">Choose ${variable ? 'a variable' : 'an entry'}</option>
+    ${choices.map(([key, text]) => option(key, text, target)).join('')}
+    ${option('*', 'Custom reference…', custom ? '*' : '')}</select>`
+    : '';
+  return `<label class="check-field">${label}${select}
+    <input class="check-target" aria-label="Custom ${label.toLowerCase()}" placeholder="${variable ? 'chat.bells' : 'harbor/island'}"
+    value="${esc(custom ? target : '')}" required ${custom ? '' : 'hidden disabled'}></label>`;
+}
+function valueField(type, value) {
+  const control =
+    type === 'boolean'
+      ? `<select class="expected">${option('true', 'true', String(value))}${option('false', 'false', String(value))}</select>`
+      : type === 'number'
+        ? `<input class="expected" required type="number" step="any" value="${esc(value)}" placeholder="0">`
+        : `<textarea class="expected" rows="1" ${type === 'json' ? 'required placeholder="JSON value"' : 'placeholder="Expected text"'}>${esc(type === 'json' ? JSON.stringify(value) : value).replace(/^\n/, '\n\n')}</textarea>`;
+  return `<label class="check-field">Expected value${control}</label>`;
+}
+function afterField(
+  value,
+  type = ['number', 'string', 'boolean'].includes(typeof value) ? typeof value : 'json',
+) {
+  return `<div class="after-fields">
+    <label class="check-field">Value type<select class="value-type">
+    ${Object.entries({ number: 'Number', string: 'Text', boolean: 'Boolean', json: 'JSON' })
+      .map(([v, t]) => option(v, t, type))
+      .join('')}
+    </select></label>${valueField(type, value)}</div>`;
+}
+function checkRow({ kind = 'contains', target = '', value } = {}) {
+  const types = Object.entries(checkLabels)
+    .map(([v, t]) => option(v, t, kind))
+    .join('');
+  return `<div class="check-row" data-kind="${kind}"><label class="check-field">Check type<select class="check-kind">${types}</select></label>
+    ${targetField(kind, target)}${mini('remove-check', 'Remove check', 'trash')}
+    ${kind === 'state_after' ? afterField(value, value === undefined ? 'number' : undefined) : ''}</div>`;
+}
+function turn(text, rows = []) {
+  return `<div class="turn"><label class="field">Player turn<textarea class="player-text" required rows="3" maxlength="50000">${esc(text).replace(/^\n/, '\n\n')}</textarea></label>
+    ${mini('remove-turn', 'Remove turn', 'trash')}
+    <div class="turn-checks"><div class="check-list">${rows.map(checkRow).join('')}</div>
+    ${btn('add-check', 'Add check', 'plus', 'subtle')}</div></div>`;
+}
+function addCheck(node) {
+  const list = node.querySelector('.check-list');
+  list.insertAdjacentHTML('beforeend', checkRow());
+  const field = list.lastElementChild.querySelector('.check-kind');
+  field.focus();
+  field.closest('.check-row').scrollIntoView({ block: 'nearest' });
+}
+function changeCheck(target) {
+  const row = target.closest('.check-row');
+  if (!row) return;
+  const kind = row.querySelector('.check-kind').value;
+  if (target.matches('.check-kind')) {
+    const family = (k) =>
+      ['contains', 'excludes'].includes(k)
+        ? 'phrase'
+        : ['delivered', 'absent'].includes(k)
+          ? 'lore'
+          : 'variable';
+    // Switching the expectation from positive to negative keeps its target.
+    if (family(row.dataset.kind) === family(kind)) {
+      row.dataset.kind = kind;
+      return;
+    }
+    row.insertAdjacentHTML('afterend', checkRow({ kind }));
+    row.nextElementSibling.querySelector('.check-kind').focus();
+    row.remove();
+    return;
+  }
+  if (target.matches('.check-choice')) {
+    const input = row.querySelector('.check-target');
+    input.hidden = input.disabled = target.value !== '*';
+    if (!input.hidden) input.focus();
+    if (kind === 'state_after') {
+      const type = state.checkEditor.variables.find((v) => v.path === target.value)?.type;
+      if (type)
+        row.querySelector('.after-fields').outerHTML = afterField(
+          undefined,
+          ['string', 'boolean', 'number'].includes(type) ? type : 'json',
+        );
+    }
+  }
+  if (target.matches('.value-type')) {
+    row.querySelector('.expected').closest('label').outerHTML = valueField(target.value);
+  }
+}
+function readChecks(node, id, n) {
+  const record = { scenario_id: id, turn: n };
+  const phrases = new Set();
+  const lore = new Set();
+  const problem = (message) => {
+    throw Error('Turn ' + n + ' · ' + message);
+  };
+  for (const row of node.querySelectorAll('.check-row')) {
+    const kind = row.querySelector('.check-kind').value;
+    const input = row.querySelector('.check-target');
+    const target = input.disabled ? row.querySelector('.check-choice').value : input.value;
+    if (!target.trim()) problem('Specify a reference or phrase.');
+    if (kind === 'state_after') {
+      if (!/^(chat|state\.[a-z][a-z0-9_]{0,63})\.[a-z][a-z0-9_]{0,63}$/.test(target))
+        problem('Use chat.name or state.namespace.name for the variable.');
+      const values = (record.state_after ??= Object.create(null));
+      if (Object.hasOwn(values, target)) problem('Set only one expected value per variable.');
+      const raw = row.querySelector('.expected').value;
+      const type = row.querySelector('.value-type').value;
+      try {
+        values[target] = type === 'string' ? raw : type === 'number' ? Number(raw) : JSON.parse(raw);
+      } catch {
+        problem('Enter a valid JSON value.');
+      }
+      if (typeof values[target] === 'number' && !Number.isFinite(values[target]))
+        problem('Enter a finite number.');
+    } else {
+      if (kind === 'delivered' || kind === 'absent') {
+        if (!/^[^\s/]+\/[^\s/]+$/.test(target)) problem('Use binding/entry for the lore reference.');
+        if (lore.has(target)) problem('Choose only one expectation per lore entry.');
+        lore.add(target);
+      } else {
+        const phrase = target.normalize('NFC').toLowerCase().trim().replace(/\s+/gu, ' ');
+        if (phrases.has(phrase)) problem('Use each phrase once. Case and extra spaces are ignored.');
+        phrases.add(phrase);
+      }
+      (record[kind] ??= []).push(target);
+    }
+  }
+  return Object.keys(record).length > 2 ? [record] : [];
+}
+function saveSceneChecks(scenes, previous, rows, message) {
+  if (state.checkEditor.error) throw Error('Replace or clear invalid checks before changing scenes.');
+  const old = savedChecks();
+  const checks = old.filter((c) => c.scenario_id !== previous);
+  const position = old.findIndex((c) => c.scenario_id === previous);
+  checks.splice(position < 0 ? checks.length : position, 0, ...rows);
+  const draft = { ...d(), scenes };
+  if (!old.length && !checks.length) return save(draft, message);
+  const expectations = checks.length
+    ? {
+        format: 'mors.bench.expectations',
+        version: '0.1',
+        suite_id: state.checkEditor.document?.suite_id ?? 'lab',
+        checks,
+      }
+    : null;
+  return change('save', { draft, expectations }, null, message);
+}
+async function readImport(file) {
+  if (!file || file.size > 16 * 1024 * 1024) throw Error('Select a JSON file up to 16 MiB.');
+  let doc;
+  try {
+    doc = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
+  } catch {
+    throw Error('Invalid JSON. Check your file and try again.');
+  }
+  if (doc?.format !== 'mors.bench.expectations' || doc.version !== '0.1' || !Array.isArray(doc.checks))
+    throw Error('Choose a mors.bench.expectations JSON file (version 0.1).');
+  if (!doc.checks.length)
+    throw Error('This file has no checks. Use Clear all checks to remove existing checks.');
+  const seen = new Set();
+  const scenes = new Map(d().scenes.map((scene) => [scene.id, scene]));
+  for (const [i, record] of doc.checks.entries()) {
+    const scene = scenes.get(record?.scenario_id);
+    if (!scene) throw Error(`Record ${i + 1} refers to an unknown scene. Check the scene ID.`);
+    const n = record.turn;
+    if (!Number.isInteger(n) || n < 1 || n > scene.turns.length)
+      throw Error(`Record ${i + 1} needs a turn from 1 to ${scene.turns.length} in “${scene.id}”.`);
+    const key = scene.id + '/' + n;
+    if (seen.has(key)) throw Error(`Group all checks for “${scene.id}” turn ${n} in one record.`);
+    seen.add(key);
+  }
+  return doc;
+}
+function importChecks() {
+  form(
+    'Import checks',
+    help(
+      'Choose a Metrics checks file for this contest. Scene IDs and turn numbers must match. Import replaces all saved checks after validation.',
+    ) +
+      '<label class="picker">' +
+      icon('upload') +
+      '<span>Choose JSON</span><input id="check-file" type="file" accept=".json,application/json" required aria-label="Choose checks JSON"></label>' +
+      '<p id="import-info" class="hint" aria-live="polite"></p>',
+    d().checks ? 'Replace checks' : 'Import checks',
+    async () => {
+      const expectations = await readImport($('#check-file').files[0]);
+      await change('save', { draft: d(), expectations }, null, 'Checks imported');
+    },
+  );
+  const input = $('#check-file');
+  const info = $('#import-info');
+  input.onchange = async () => {
+    $('#form-error').hidden = true;
+    const file = input.files[0];
+    info.textContent = file?.name ?? '';
+    if (!file) return;
+    try {
+      const doc = await readImport(file);
+      if (input.files[0] === file)
+        info.textContent =
+          file.name +
+          ' · ' +
+          noun(doc.checks.length, 'turn') +
+          ' in ' +
+          noun(new Set(doc.checks.map((c) => c.scenario_id)).size, 'scene');
+    } catch (e) {
+      if (input.files[0] === file) info.textContent = e.message;
+    }
+  };
+}

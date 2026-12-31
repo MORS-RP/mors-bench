@@ -852,6 +852,7 @@ function model(i, local) {
 function scenePage() {
   const draft = d(),
     a = draft.shared;
+  const checks = indexChecks();
   const rows = draft.scenes
     .map((s, i) =>
       item(
@@ -859,7 +860,7 @@ function scenePage() {
         esc(s.id),
         noun(s.turns.length, 'turn'),
         editButtons('scene', s.id, i, draft.scenes.length > 1),
-        `<ol class="turns">${s.turns.map((t) => '<li>' + esc(t) + '</li>').join('')}</ol>`,
+        sceneTurns(s, i, checks),
       ),
     )
     .join('');
@@ -867,10 +868,10 @@ function scenePage() {
     ['Character card', fName(a.card) || 'No shared card'],
     ['Preset', fName(a.preset) || 'Creator Lab · Neutral'],
     ['Lorebooks', a.lorebooks?.map((b) => fName(b.file)).join(', ') || 'None'],
-    ['Checks', fName(draft.checks) || 'None'],
   ];
   return (
     '<div class="stack">' +
+    checkOverview() +
     block('Scenes', editable() ? btn('scene', 'Add scene', 'plus') : '', rows) +
     block(
       'Shared files',
@@ -886,30 +887,44 @@ function facts(pairs) {
     '<dl>' + pairs.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('') + '</dl>'
   );
 }
-function turn(text) {
-  return `<div class="turn"><label class="field">Player turn<textarea required rows="3" maxlength="50000">${esc(text)}</textarea></label>${mini('remove-turn', 'Remove turn', 'trash')}</div>`;
-}
-function scene(i) {
+function scene(i, focusTurn) {
   const draft = d(),
     s = draft.scenes[i];
+  const checks = indexChecks();
+  if (state.checkEditor.error) return notice('Replace or clear invalid checks before changing scenes.', true);
   form(
     s ? 'Edit scene' : 'Add scene',
     input('Scene ID', 'id', s?.id || '', 'required maxlength="96" placeholder="harbor-crossing"') +
       help(
-        'Enter the player messages in order. Each model sees its own previous responses. Keep IDs and turn numbers in sync with any shared checks.',
+        'Enter the player messages in order. Each model sees its own previous responses. Add optional checks below each turn to evaluate the reply, lore or state.',
       ) +
-      `<div id="turns">${(s?.turns || ['']).map(turn).join('')}</div>${btn('more-turn', 'Add turn', 'plus', 'subtle')}`,
+      `<div id="turns">${(s?.turns || ['']).map((text, n) => turn(text, s ? checksFor(checks, s.id, n + 1) : [])).join('')}</div>${btn('more-turn', 'Add turn', 'plus', 'subtle')}`,
     s ? 'Save scene' : 'Add scene',
     async (v) => {
-      const row = { id: v.id.trim(), turns: $$('#turns textarea').map((node) => node.value) };
+      const nodes = $$('#turns .turn');
+      const row = { id: v.id.trim(), turns: nodes.map((node) => node.querySelector('.player-text').value) };
       if (!row.turns.length) throw Error('Add at least one player turn.');
       const scenes = [...draft.scenes];
       if (s) scenes[i] = row;
       else scenes.push(row);
-      await save({ ...draft, scenes }, 'Scene saved');
+      await saveSceneChecks(
+        scenes,
+        s?.id,
+        nodes.flatMap((node, n) => readChecks(node, row.id, n + 1)),
+        'Scene saved',
+      );
     },
     true,
   );
+  if (focusTurn !== undefined) {
+    const node = $$('#turns .turn')[focusTurn];
+    const existing = node.querySelector('.check-kind');
+    if (!existing) addCheck(node);
+    else {
+      existing.focus();
+      node.scrollIntoView({ block: 'start' });
+    }
+  }
 }
 function shared() {
   const draft = d();
@@ -917,16 +932,9 @@ function shared() {
     'Shared files',
     help(
       'Entry files override shared files by type. Leave the preset empty to use the built-in neutral preset.',
-    ) +
-      fileFields(draft.shared) +
-      slot('checks', 'Optional Metrics checks', draft.checks) +
-      help('Checks use the scene IDs and turn numbers above. Remove checks that no longer apply.'),
+    ) + fileFields(draft.shared),
     'Save files',
-    async () =>
-      save(
-        { ...draft, shared: await attachments(), checks: await fileRef($('[data-kind=checks]')) },
-        'Shared files saved',
-      ),
+    async () => save({ ...draft, shared: await attachments() }, 'Shared files saved'),
     true,
   );
 }
@@ -1238,11 +1246,20 @@ function remove(type, i) {
   const group = { entry: 'entries', model: 'models', scene: 'scenes' }[type];
   const values = d()[group],
     row = values[i];
+  const count = type === 'scene' ? checkCount(savedChecks().filter((c) => c.scenario_id === row.id)) : 0;
   danger(
     'Remove ' + type + '?',
-    `Remove <strong>${esc(row.title || row.id)}</strong> from this draft? ${type === 'entry' && state.submissions.some((s) => s.entry === row.id) ? 'The author’s private link will stop working. ' : ''}Your original files will stay on this computer.`,
+    `Remove <strong>${esc(row.title || row.id)}</strong> from this draft? ${count ? 'This will also remove ' + noun(count, 'check') + '. ' : ''}${type === 'entry' && state.submissions.some((s) => s.entry === row.id) ? 'The author’s private link will stop working. ' : ''}Your original files will stay on this computer.`,
     'Remove',
-    () => save({ ...d(), [group]: values.filter((_, idx) => idx !== i) }, 'Removed'),
+    () =>
+      type === 'scene'
+        ? saveSceneChecks(
+            values.filter((_, idx) => idx !== i),
+            row.id,
+            [],
+            'Scene removed',
+          )
+        : save({ ...d(), [group]: values.filter((_, idx) => idx !== i) }, 'Removed'),
   );
 }
 function go(k) {
@@ -1337,6 +1354,26 @@ document.addEventListener('click', (e) => {
     case 'choose-model':
       model(undefined, catalog.models[i]);
       break;
+    case 'import-checks':
+      importChecks();
+      break;
+    case 'clear-checks':
+      danger(
+        'Clear all checks?',
+        'This removes checks from every scene in this draft. Export JSON first if you need a backup.',
+        'Clear checks',
+        () => change('save', { draft: d(), expectations: null }, null, 'Checks cleared'),
+      );
+      break;
+    case 'turn-checks':
+      scene(i, Number(b.dataset.turn));
+      break;
+    case 'add-check':
+      addCheck(b.closest('.turn'));
+      break;
+    case 'remove-check':
+      b.closest('.check-row').remove();
+      break;
     case 'scene':
       scene(i);
       break;
@@ -1370,7 +1407,7 @@ document.addEventListener('click', (e) => {
     }
     case 'more-turn':
       $('#turns').insertAdjacentHTML('beforeend', turn(''));
-      $$('#turns textarea').at(-1).focus();
+      $$('#turns .player-text').at(-1).focus();
       break;
     case 'remove-turn':
       b.closest('.turn').remove();
@@ -1422,6 +1459,7 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('change', (e) => {
   const target = e.target;
+  changeCheck(target);
   if (target.id === 'switch') {
     const id = target.value;
     target.value = state.id;

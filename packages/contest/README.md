@@ -7,7 +7,7 @@ Creator Lab Contest runs the same scenes for every entry, prepares blind English
 Use Node.js 22 or newer and an approved release. In your own project, run
 
 ```sh
-npm install @mors-rp/bench-contest@0.16.0
+npm install @mors-rp/bench-contest@0.17.0
 npx mors-bench-contest --help
 npx mors-creator-lab --open
 ```
@@ -25,13 +25,23 @@ The organizer listens on [127.0.0.1:8754](http://127.0.0.1:8754/) by default. Ke
 To use the standalone organizer on a computer configured for site accounts, open **MORS Creator Lab** from the desktop shortcut or use `npm run lab -- --open`. A plain browser link cannot unlock organizer data. The local launcher uses the OS user's connection key to mint a single-use link that expires after one minute. The tab keeps its private session for up to 12 hours or until the server restarts. Close the tab when finished, especially on shared computers. A site sign-out does not close an independent desktop session. A linked workspace needs its original key even after a restart. Standalone workspaces without a configured connection key still use the original single-owner loopback mode.
 
 1. Use **The Last Ferry** to try two sample cards, or choose **New contest** for a blank draft. The top menu switches contests. **Change cover** accepts PNG, JPEG or WebP up to 16 MiB. Adjust zoom and position, then select **Save cover**. **Restore default cover** brings back the standard artwork. Each contest has its own local copy. Updating a cover at any stage leaves runs, blind sheets, standings and reports unchanged.
-2. In **Entries**, upload JSON or PNG character cards, MORS presets and MORS lorebooks. In **Scenes**, edit the scripted player turns and shared files. A neutral preset is provided when no preset is selected. An entry overrides the shared files of the same type. The sample checks expect the two original turns in the crossing scene. Update or remove those checks when changing the scene.
+2. In **Entries**, upload JSON or PNG character cards, MORS presets and MORS lorebooks. In **Scenes**, edit the scripted player turns and shared files. A neutral preset is provided when no preset is selected. An entry overrides the shared files of the same type. Use **Add check** or **Edit checks** under a turn to edit what Metrics will evaluate.
 3. In **Models**, select installed Ollama models or add a loopback Ollama or OpenAI-compatible server manually. Check that the selected backend runs locally. A local proxy may forward prompts elsewhere. In **Contest settings**, choose seeds, player name, panel size and rating minimum.
 4. **Review & run** validates the files and shows the workload. **Start run** freezes the test plan. The **Run** tab shows progress and allows pausing and resuming. Use **Duplicate as draft** for a fresh round with the same inputs and cover. Scores and generated dialogue stay with the original.
 5. In **Jury**, [create one private link per juror](#web-reviews). As an offline fallback, download one HTML sheet per juror and import each returned `*.ballot.json`. **Replace** accepts a corrected ballot for that same sheet before finalization.
 6. In **Reports**, generate a preview to find missing ratings. Changed ballots invalidate the preview. Finalizing locks the results. Open or download the standings and each author's personal HTML report separately.
 
 The private workspace defaults to `runs/organizer/` under the launch directory. It contains uploaded file copies, covers, model outputs, traces, keys, votes and generated files. Removing a draft entry detaches its files from the plan. Copies may still be on disk. Keep the entire workspace private and back it up together. The organizer manages its own contests independently of existing CLI round directories.
+
+### Checks in Scenes
+
+In a draft, add as many checks as needed under each player turn, then choose **Save scene**. Editing a scene ID or deleting an earlier turn keeps the remaining checks with their messages. Removing a turn also removes its checks. After a run starts, use **Duplicate as draft** to change the plan.
+
+- **Reply contains** and **Reply excludes** match phrases while ignoring case and normalizing whitespace.
+- **Lore delivered** and **Lore absent** refer to a lorebook entry. Choose an entry from the shared files or enter a custom `binding/entry`. A missing trace or unknown reference produces an unknown result.
+- **State after reply** compares a variable with a typed value. Select a shared variable or enter `chat.name` or `state.namespace.name`. Choose Number, Text, Boolean or JSON to distinguish `false` from `"false"`.
+
+Checks run for every entry, model and seed. Personal reports show the outcomes separately from jury scores. **Export JSON** downloads the entire contest's `mors.bench.expectations` version `0.1` file. **Import JSON** replaces all checks after validation. Group checks by scene ID and one-based turn number in a single record for each pair. A failed import keeps the saved checks intact. Use **Clear all checks** to remove them from a draft.
 
 ## All contests
 

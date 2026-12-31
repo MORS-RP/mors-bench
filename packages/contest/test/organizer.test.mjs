@@ -1566,6 +1566,10 @@ test(
       return ok('command', { command: { action, version, id, ...fields } });
     };
     assert.equal((await state()).id, s.id);
+    const exported = await ok('file', { id: s.id, kind: 'checks', n: 0 });
+    assert.equal(exported.name, 'checks.json');
+    assert.deepEqual(JSON.parse(exported.content), JSON.parse(sample('checks.json')));
+    assert.equal((await post('file', { id: s.id, kind: 'checks', n: 1 })).status, 400);
     const draft = { ...s.draft, models: [model], judges: 1, minimum: 1 };
     await cmd('save', { draft });
     assert.deepEqual((await ws.state(s.id)).draft.models, [model]);
@@ -1604,5 +1608,107 @@ test(
       assert.ok(file.name && file.content);
       if (kind === 'report') assert.match(file.content, /Organizer test/);
     }
+  }),
+);
+
+test(
+  'Scene checks use Metrics validation, persist with the draft, and export only the selected check file',
+  fixture(async ({ s, req, get, ws, root, model, wait }) => {
+    const original = JSON.parse(sample('checks.json'));
+    assert.deepEqual(s.checkEditor.document, original);
+    assert.deepEqual(s.checkEditor.lore, [{ ref: 'harbor/island', title: 'Rose Island' }]);
+    assert.deepEqual(s.checkEditor.variables, [{ path: 'chat.bells', type: 'number' }]);
+    const file = (id) => get('/file?id=' + id + '&kind=checks&n=0');
+    assert.deepEqual(await (await file(s.id)).json(), original);
+    const draft = { ...s.draft, models: [model] };
+    const expectations = structuredClone(original);
+    Object.assign(expectations.checks[0], { contains: ['A reply'], excludes: ['never said'] });
+    const updated = await req('save', { draft, expectations });
+    assert.notEqual(updated.draft.checks, s.draft.checks);
+    assert.deepEqual(updated.checkEditor.document, expectations);
+    assert.equal(updated.version, s.version + 1);
+    assert.deepEqual((await ws.state(s.id)).checkEditor.document, expectations);
+    assert.deepEqual(await (await file(s.id)).json(), expectations);
+    const first = expectations.checks[0];
+    const dir = join(root, s.id, 'files');
+    const before = readdirSync(dir);
+    for (const checks of [
+      [],
+      [first, first],
+      [{ ...first, turn: 3 }],
+      [{ ...first, scenario_id: 'missing' }],
+      [{ ...first, absent: first.delivered }],
+      [{ ...first, excludes: ['A  REPLY'] }],
+      [{ ...first, state_after: { bad: 1 } }],
+      [{ ...first, unknown: true }],
+    ]) {
+      await assert.rejects(
+        req('save', { draft, expectations: { ...expectations, checks } }, updated),
+        /Invalid expectations|Unknown or duplicate|contradictory/,
+      );
+    }
+    await assert.rejects(req('save', { draft, expectations: null }, s), /another tab/);
+    assert.deepEqual(readdirSync(dir), before);
+    assert.equal((await ws.state(s.id)).version, updated.version);
+    assert.deepEqual((await ws.state(s.id)).checkEditor.document, expectations);
+    const copy = await req('copy', { title: 'Independent' }, updated);
+    assert.deepEqual(copy.checkEditor.document, expectations);
+    const cleared = await req('save', { draft: copy.draft, expectations: null }, copy);
+    assert.equal(cleared.draft.checks, undefined);
+    assert.equal((await file(copy.id)).ok, false);
+    assert.deepEqual(await (await file(s.id)).json(), expectations);
+    await req('plan', {}, updated);
+    await req('run', {}, updated);
+    const done = await wait(s.id);
+    assert.equal(done.stage, 'review');
+    await assert.rejects(req('save', { draft: done.draft, expectations: null }, done));
+    assert.deepEqual(await (await file(done.id)).json(), expectations);
+  }),
+);
+
+test(
+  'Checks on a renamed scene commit atomically, including typed state and a custom lore reference',
+  fixture(async ({ s, req, ws }) => {
+    const scenes = [{ id: 'shore', turns: ['One'] }];
+    const draft = { ...s.draft, scenes };
+    await assert.rejects(req('save', { draft }), /Unknown or duplicate/);
+    const expectations = {
+      format: 'mors.bench.expectations',
+      version: '0.1',
+      suite_id: 'new-id',
+      checks: [
+        {
+          scenario_id: 'shore',
+          turn: 1,
+          delivered: ['custom/key'],
+          state_after: { 'chat.rings': 0, 'state.world.ready': false, 'chat.meta': [null, 'false'] },
+        },
+      ],
+    };
+    const result = await req('save', { draft, expectations });
+    assert.deepEqual(result.draft.scenes, scenes);
+    assert.deepEqual((await ws.state(result.id)).checkEditor.document, expectations);
+  }),
+);
+
+test(
+  'A legacy draft with stale checks can export a backup and recover without losing scene edits',
+  fixture(async ({ s, req, ws, root }) => {
+    const path = join(root, s.id, 'files', s.draft.checks + '.asset');
+    const original = JSON.parse(sample('checks.json'));
+    const stale = structuredClone(original);
+    stale.checks[0].scenario_id = 'old-scene';
+    writeFileSync(path, JSON.stringify(stale));
+    const broken = await ws.state(s.id);
+    assert.match(broken.checkEditor.error, /Unknown or duplicate/);
+    assert.equal(broken.checkEditor.document, undefined);
+    assert.deepEqual(JSON.parse(ws.download(s.id, 'checks', '0').data), stale);
+    const repaired = await req('save', { draft: broken.draft, expectations: original }, broken);
+    assert.deepEqual(repaired.checkEditor.document, original);
+    const draft = structuredClone(repaired.draft);
+    draft.scenes[0].turns[0] = 'An edited message';
+    const result = await req('save', { draft, expectations: original }, repaired);
+    assert.equal(result.draft.scenes[0].turns[0], 'An edited message');
+    assert.equal(result.draft.checks, repaired.draft.checks);
   }),
 );

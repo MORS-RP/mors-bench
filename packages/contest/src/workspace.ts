@@ -33,7 +33,7 @@ import {
 } from '@mors-rp/bench-runner';
 import { collect, JudgeError, type Key, type Ballot } from '@mors-rp/bench-judge';
 import { ReportError } from '@mors-rp/bench-report';
-import { MetricsError, type Report } from '@mors-rp/bench-metrics';
+import { MetricsError, validateExpectations, type Expectations, type Report } from '@mors-rp/bench-metrics';
 import { summarize } from './standings.js';
 import { ContestError, planContest, runContest, finishContest } from './contest.js';
 import { json } from './plan.js';
@@ -187,7 +187,7 @@ function upload(dir: string, kind: Upload, name: string, bytes: Buffer) {
   save(join(files, ref + '.json'), { name, kind });
   return ref;
 }
-function setup(dir: string, d: Draft) {
+function setup(dir: string, d: Draft, replacement?: Expectations | null) {
   if (!validate(d))
     throw new ContestError(
       'Invalid contest settings at ' +
@@ -216,7 +216,8 @@ function setup(dir: string, d: Draft) {
     if (!Object.keys(mors).length) throw new ContestError('Attach a card, preset or lorebook to each entry.');
     return { id, title, ...(author && { author }), mors };
   });
-  const checks = d.checks ? use(d.checks, 'checks') : undefined;
+  const checks = replacement === undefined && d.checks ? use(d.checks, 'checks') : undefined;
+  const expectations = checks ? (json(join(dir, checks)) as Expectations) : (replacement ?? undefined);
   const shared = {
     preset: 'neutral.mors.json',
     ...assets(d.shared),
@@ -226,12 +227,12 @@ function setup(dir: string, d: Draft) {
   const suite = {
     format: 'mors.bench.suite',
     version: '0.1',
-    id: checks ? (json(join(dir, checks)) as { suite_id: string }).suite_id : 'lab',
+    id: expectations?.suite_id ?? 'lab',
     models: d.models,
     seeds: d.seeds,
     scenarios: d.scenes.map((s) => ({ ...s, mors: shared })),
   };
-  parseSuite({
+  const template = parseSuite({
     ...suite,
     models: d.models.length
       ? d.models
@@ -255,8 +256,45 @@ function setup(dir: string, d: Draft) {
     suite: 'suite.json',
     ...(checks && { expectations: checks }),
   };
-  return { contest, suite, names };
+  return { contest, suite, names, expectations, template };
 }
+// Only offer references from shared files. Never send participant assets, variable defaults
+// or lore text to the editor. Individual entries may override these files.
+function checkChoices(dir: string, shared: Assets) {
+  const lore: { ref: string; title: string }[] = [];
+  const variables: { path: string; type: string }[] = [];
+  type Declarations = { namespace?: string; variables?: { name: string; scope?: string; type?: string }[] };
+  function add(data: Declarations | undefined, prefix: string) {
+    if (!Array.isArray(data?.variables)) return;
+    for (const v of data.variables) {
+      if (typeof v?.name !== 'string' || (v.scope && v.scope !== 'chat')) continue;
+      const path = prefix + '.' + v.name;
+      if (/^(chat|state\.[a-z][a-z0-9_]{0,63})\.[a-z][a-z0-9_]{0,63}$/.test(path))
+        variables.push({ path, type: typeof v.type === 'string' ? v.type : 'string' });
+    }
+  }
+  // setup has already checked each file reference and its kind.
+  if (shared.preset) add(json(join(dir, 'files', shared.preset + '.asset')) as Declarations, 'chat');
+  for (const { binding, file } of shared.lorebooks ?? []) {
+    const data = json(join(dir, 'files', file + '.asset')) as {
+      entries?: { id: string; title?: string }[];
+      book?: { state?: Declarations };
+    };
+    if (Array.isArray(data.entries)) {
+      for (const e of data.entries) {
+        if (typeof e?.id !== 'string' || !/^[^\s/]+$/.test(e.id)) continue;
+        lore.push({
+          ref: binding + '/' + e.id,
+          title: typeof e.title === 'string' ? e.title.slice(0, 100) : '',
+        });
+      }
+    }
+    const decl = data.book?.state;
+    if (typeof decl?.namespace === 'string') add(decl, 'state.' + decl.namespace);
+  }
+  return { lore, variables };
+}
+
 function create(root: string, title: string, sample: boolean) {
   const uid = randomUUID(),
     dir = directory(join(root, uid));
@@ -392,6 +430,7 @@ type Command = CoverUpdate & {
   title: string;
   sample: boolean;
   draft: Draft;
+  expectations?: Expectations | null;
   name: string;
   kind: Upload;
   ballots: unknown[];
@@ -541,7 +580,14 @@ export class Workspace {
     const dir = this.dir(id),
       s = current(dir);
     const stage = this.status(dir, s);
-    const { names } = setup(dir, s.draft);
+    const { names, template, expectations } = setup(dir, s.draft);
+    let checksError: string | undefined;
+    try {
+      validateExpectations(expectations, template);
+    } catch (e) {
+      // Drafts from earlier versions may have dangling checks. Keep them recoverable.
+      checksError = userError(e);
+    }
     let progress: Progress = { total: total(s.draft), done: 0, errors: 0 };
     if (this.active?.id === id) progress = this.active.progress;
     else if (stage !== 'draft' && existsSync(join(dir, 'progress.json')))
@@ -584,6 +630,10 @@ export class Workspace {
       accepting: intakeStatus === 'open',
       submissions: (s.submissions ?? []).map(({ entry, received }) => ({ entry, received })),
       draft: s.draft,
+      checkEditor: {
+        ...checkChoices(dir, s.draft.shared),
+        ...(checksError ? { error: checksError } : { document: expectations }),
+      },
       cover: s.cover,
       stage,
       names,
@@ -1281,7 +1331,14 @@ export class Workspace {
         this.active.progress.stopping = true;
         this.active.stop.abort();
       } else if (c.action === 'save' && stage === 'draft') {
-        setup(dir, c.draft);
+        const { template, expectations } = setup(dir, c.draft, c.expectations);
+        if (
+          c.expectations !== undefined ||
+          c.draft.checks !== s.draft.checks ||
+          !isDeepStrictEqual(s.draft.scenes, c.draft.scenes)
+        ) {
+          validateExpectations(expectations, template);
+        }
         // A receipt must never follow an edited or recycled entry ID to another author's report.
         const removed: Submission[] = [];
         for (const row of s.submissions ?? []) {
@@ -1298,7 +1355,19 @@ export class Workspace {
             );
         }
         if (s.submissions) s.submissions = s.submissions.filter((row) => !removed.includes(row));
-        s.draft = c.draft;
+        // Save the scene and its check file under the same optimistic version check.
+        const draft = { ...c.draft };
+        if (c.expectations === null) delete draft.checks;
+        else if (c.expectations !== undefined) {
+          const ref = s.draft.checks;
+          if (ref && isDeepStrictEqual(json(join(dir, 'files', ref + '.asset')), c.expectations)) {
+            draft.checks = ref;
+          } else {
+            const bytes = Buffer.from(JSON.stringify(c.expectations) + '\n');
+            draft.checks = upload(dir, 'checks', 'checks.json', bytes);
+          }
+        }
+        s.draft = draft;
         revision(dir, s);
         for (const row of removed) this.receipts.delete(row.digest);
       } else if (c.action === 'upload' && stage === 'draft') {
@@ -1347,6 +1416,11 @@ export class Workspace {
   download(id: string, kind: string, n: string) {
     const dir = this.dir(id),
       s = current(dir);
+    if (kind === 'checks' && n === '0' && s.draft.checks) {
+      fileMeta(dir, s.draft.checks, 'checks');
+      const value = json(join(dir, 'files', s.draft.checks + '.asset'));
+      return { name: 'checks.json', data: Buffer.from(JSON.stringify(value, null, 2) + '\n') };
+    }
     if (!reviewReady(dir)) throw new ContestError('Finish the run first.');
     const i = Number(n);
     if (kind === 'sheet' && Number.isSafeInteger(i) && i >= 1 && i <= s.draft.judges) {

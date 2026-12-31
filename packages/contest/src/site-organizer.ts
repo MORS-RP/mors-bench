@@ -13,7 +13,7 @@ function organizerDocument() {
   const data = (name: string, mime: string) =>
     'data:' + mime + ';base64,' + Buffer.from(readWebAsset(name)).toString('base64');
   const css = text('lab.css');
-  const script = text('site.js') + '\n' + text('app.js');
+  const script = [text('site.js'), text('checks.js'), text('app.js')].join('\n');
   const hash = createHash('sha256').update(script).digest('base64');
   documentHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; font-src data:; img-src blob: data:; form-action 'none'; base-uri 'none'">
@@ -94,7 +94,7 @@ export function siteOrganizer(
         !Number.isSafeInteger(n) ||
         n < 0 ||
         typeof kind !== 'string' ||
-        !['sheet', 'report', 'table', 'json'].includes(kind)
+        !['sheet', 'report', 'table', 'json', 'checks'].includes(kind)
       )
         throw invalid;
       const file = ws.download(selected, kind, String(n));

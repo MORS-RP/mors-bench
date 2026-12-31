@@ -8,7 +8,7 @@ The root workspace stays private. The five packages below make up a Creator Lab 
 | 2 | `@mors-rp/bench-metrics` | 0.3.2 | `bench-metrics-v0.3.2` |
 | 3 | `@mors-rp/bench-report` | 0.5.0 | `bench-report-v0.5.0` |
 | 4 | `@mors-rp/bench-judge` | 0.9.0 | `bench-judge-v0.9.0` |
-| 5 | `@mors-rp/bench-contest` | 0.16.0 | `bench-contest-v0.16.0` |
+| 5 | `@mors-rp/bench-contest` | 0.17.0 | `bench-contest-v0.17.0` |
 
 ## Local preparation
 

@@ -1,6 +1,6 @@
 {
   "name": "@mors-rp/bench-contest",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "Run a local MORS Creator Lab contest and build offline standings and personal reports",
   "type": "module",
   "license": "Apache-2.0",
