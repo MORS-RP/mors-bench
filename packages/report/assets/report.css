@@ -107,13 +107,17 @@ tbody th{white-space:normal;min-width:145px;font-weight:800}
 .turn:target,.turn[open]{background:var(--raised)}
 .location{text-align:right}
 .issue{font-weight:700;color:var(--green)}
-.warn .issue{color:var(--amber)}
+.warning,.warn .issue{color:var(--amber)}
 .error .issue,.failed{color:var(--danger)}
 .evidence{padding:0 16px 16px;font-size:14px;color:var(--copy)}
 .evidence p{margin-top:9px}
 .facts{display:flex;margin-bottom:12px}
 .facts span{background:var(--raised);padding:5px 10px}
 .check{margin:4px 0}
+.user-request,.model-reply{--speaker:var(--accent);background:var(--low);border-left:3px solid var(--speaker);padding:12px 16px;margin:6px 0 16px}
+.user-request{--speaker:var(--green);margin-bottom:8px;break-after:avoid}
+.user-request b,.model-reply b{font-size:13px;color:var(--speaker)}
+.user-request blockquote,.model-reply blockquote{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
 .passed b{color:var(--green)}
 .unmeasured,#empty{margin:auto;padding:36px 0;color:var(--muted)}
 footer{padding:28px 4px 42px}

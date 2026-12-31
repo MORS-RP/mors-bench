@@ -508,12 +508,19 @@ async function poll() {
 }
 function settings() {
   const draft = d();
+  const content = draft.includeRequests ? 'turns' : draft.includeReplies ? 'replies' : 'none';
   form(
     'Contest settings',
     `<fieldset ${editable() ? '' : 'disabled'}>${input('Contest title', 'title', draft.title)}
  <div class="pair">${num('Jurors', 'judges', draft.judges, 1, 100)}${num('Ratings required per reply', 'minimum', draft.minimum, 1, 100)}</div>
  ${input('Seeds, separated by commas', 'seeds', draft.seeds.join(', '), 'required')}
- ${input('Player name', 'player', draft.player)}</fieldset>
+ ${input('Player name', 'player', draft.player)}
+ <label class="field">Private report content<select name="reportContent">
+   ${option('none', 'Checks and feedback only', content)}
+   ${option('replies', 'Model replies only', content)}
+   ${option('turns', 'Full turns · user request and model reply', content)}
+ </select></label>
+ ${help('Checks and feedback are always included. Full turns show each author the test messages and replies for their entry. Review private reports before finalizing.')}</fieldset>
  ${help('Every model uses the same scenes and seeds. Each juror receives every reply. All ballots must be returned before finalizing.')}`,
     editable() ? 'Save settings' : 'Done',
     async (v) => {
@@ -526,6 +533,8 @@ function settings() {
         minimum: +v.minimum,
         seeds: v.seeds.split(',').map(Number),
         player: v.player.trim(),
+        includeReplies: v.reportContent === 'replies' || v.reportContent === 'turns',
+        includeRequests: v.reportContent === 'turns',
       });
     },
   );

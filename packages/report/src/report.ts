@@ -1,3 +1,4 @@
+import { scanRun } from '@mors-rp/bench-metrics';
 import { illustration, logo, themeHead } from './stage.js';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -59,6 +60,7 @@ function overview(v: View) {
     missing = sum(v.models.map((m) => m.missing));
   const attempts = v.attempts.length - done;
   const checks = passed + failed;
+  const warnings = sum(v.models.map((m) => m.warnings));
   const lore = v.replies.flatMap((r) => r.lore?.entries ?? []);
   const activated = lore.filter((e) => e.activated).length,
     delivered = lore.filter((e) => e.result === 'delivered').length;
@@ -77,13 +79,18 @@ function overview(v: View) {
     ),
     kpi(
       'checks',
-      'Checks',
-      ratio(passed, checks),
-      unknown + missing
-        ? `Unresolved · ${unknown + missing}`
-        : checks
-          ? `Passed · ${percent(passed, checks)}`
-          : 'No checks configured',
+      'Technical checks',
+      checks ? ratio(passed, checks) : '—',
+      warnings
+        ? noun(warnings, 'diagnostic warning') +
+            (unknown + missing ? ' · Unresolved ' + (unknown + missing) : '')
+        : unknown + missing
+          ? `Unresolved · ${unknown + missing}`
+          : checks
+            ? `Passed · ${percent(passed, checks)}`
+            : v.models.some((m) => m.checks)
+              ? 'Diagnostics only'
+              : 'No checks configured',
     ),
   ];
   if (lore.length)
@@ -129,11 +136,17 @@ function breakdown(v: View) {
     const checks = v.models.map((m) => m.rows.flatMap((r) => r.checks.filter((c) => c.kind === kind)));
     if (!checks.some((list) => list.length)) return '';
     const cells = checks.map((list) => {
-      const known = list.filter((c) => c.status !== 'unknown');
+      const known = list.filter((c) => c.status !== 'unknown' && c.severity !== 'warning');
       const passed = known.filter((c) => c.status === 'passed').length;
-      return known.length
-        ? `<td><em class="${passed === known.length ? 'matched' : 'mismatch'}">${passed} / ${known.length}</em></td>`
-        : '<td>—</td>';
+      const warnings = list.filter((c) => c.status === 'warning').length;
+      const diagnostics = list.filter((c) => c.severity === 'warning' && c.status !== 'unknown').length;
+      const technical = known.length
+        ? `<em class="${passed === known.length ? 'matched' : 'mismatch'}">${passed} / ${known.length}</em>`
+        : '';
+      const advice = diagnostics
+        ? `<span class="${warnings ? 'warning' : ''}">${noun(warnings, 'warning')} / ${diagnostics}</span>`
+        : '';
+      return '<td>' + ([technical, advice].filter(Boolean).join('<br>') || '—') + '</td>';
     });
     return `<tr><th scope="row">${label}</th>${cells.join('')}</tr>`;
   });
@@ -141,11 +154,19 @@ function breakdown(v: View) {
     unknown = sum(v.models.map((m) => m.unknown));
   return `<div class="breakdown"><h3>Check results</h3><div class="scroll" tabindex="0" role="region" aria-label="Results by check type">
     <table><thead><tr><th>Check</th>${headers}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
-    <p class="caption">Only checks with known outcomes count here. Unknown · ${unknown}. No reply · ${missing}.${v.replies.some((r) => r.state) ? ' State checks compare values after each reply. Carryover compares consecutive turns.' : ''}</p></div>`;
+    <p class="caption">Technical checks show passes out of known results. Warnings are listed separately and never lower the technical pass rate. Unknown · ${unknown}. No reply · ${missing}.${v.replies.some((r) => r.state) ? ' State checks compare values after each reply. Carryover compares consecutive turns.' : ''}</p></div>`;
 }
 
 function comparison(v: View) {
-  const columns = ['Turns', 'Prompt tokens', 'Reply tokens', 'Peak context', 'p50, ms', 'Checks'];
+  const columns = [
+    'Turns',
+    'Prompt tokens',
+    'Reply tokens',
+    'Peak context',
+    'p50, ms',
+    'Technical checks',
+    'Warnings',
+  ];
   const rows = v.models
     .map((m, i) => {
       const times = m.rows.map((r) => r.duration_ms).sort((a, b) => a - b);
@@ -159,7 +180,7 @@ function comparison(v: View) {
       const known = m.passed + m.failed;
       return `<tr><th scope="row">${dot(color(i))}${esc(m.id)}</th><td data-label="${columns[0]}">${m.rows.length} / ${m.planned}</td>
     <td data-label="${columns[1]}">${fmt(prompt)}</td><td data-label="${columns[2]}">${fmt(reply)}</td><td data-label="${columns[3]}">${peak === null ? '—' : percent(peak, 1)}</td><td data-label="${columns[4]}">${fmt(median)}</td>
-    <td data-label="${columns[5]}"><span class="meter">${known ? `<span class="track"><i style="width:${(100 * m.passed) / known}%"></i></span>${m.passed} / ${known}` : '—'}</span></td></tr>`;
+    <td data-label="${columns[5]}"><span class="meter">${known ? `<span class="track"><i style="width:${(100 * m.passed) / known}%"></i></span>${m.passed} / ${known}` : '—'}</span></td><td data-label="${columns[6]}">${m.diagnosticPassed + m.warnings ? m.warnings + ' / ' + (m.diagnosticPassed + m.warnings) : '—'}</td></tr>`;
     })
     .join('');
   return `<section class="card section" id="models"><h2>${v.models.length > 1 ? 'Model comparison' : 'Model performance'}</h2>
@@ -202,14 +223,94 @@ function recommendations(v: View, notes: Note[][]) {
   return `<section class="section card advice" id="tips"><h2>Suggestions for the author</h2>${tips.join('')}</section>`;
 }
 
-function turn(a: Attempt, notes: Note[], votes?: Vote[]) {
-  const tone = a.status === 'error' ? 'error' : notes.length ? 'warn' : 'calm';
+// Opt in only for private reports. Bind the evidence to the exact run, then
+// look up text only after filtering the view to the recipient's scenarios.
+export interface ReplyEvidence {
+  sourceDigest: string;
+  lookup: (attempt: Attempt) => string | undefined;
+  request?: (attempt: Attempt) => string | undefined;
+}
+export async function readReplies(
+  path: string,
+  { includeRequests = false }: { includeRequests?: boolean } = {},
+): Promise<ReplyEvidence> {
+  const replies = new Map<
+    number,
+    { model_id: string; scenario_id: string; seed: number; turn: number; text: string; user?: string }
+  >();
+  const { source_digest } = await scanRun(path, (row, _suite, line) => {
+    if (row.result.status !== 'ok') return;
+    const { model_id, scenario_id, seed, turn } = row;
+    const text = row.mors ? row.mors.assistant?.content : row.result.assistant;
+    if (typeof text === 'string') {
+      // Match the exact user message shown to the jury, including MORS edits.
+      const user = includeRequests ? { user: row.mors?.user.content ?? row.user } : {};
+      replies.set(line, { model_id, scenario_id, seed, turn, text, ...user });
+    }
+  });
+  function selected(a: Attempt) {
+    if (a.status !== 'ok') return;
+    const r = replies.get(a.line);
+    if (
+      !r ||
+      r.model_id !== a.model_id ||
+      r.scenario_id !== a.scenario_id ||
+      r.seed !== a.seed ||
+      r.turn !== a.turn
+    )
+      throw new ReportError('Reply does not match the selected attempt');
+    return r;
+  }
+  return {
+    sourceDigest: source_digest,
+    lookup: (a) => selected(a)?.text,
+    ...(includeRequests ? { request: (a: Attempt) => selected(a)?.user } : {}),
+  };
+}
+function checkSource(digest: string, evidence?: ReplyEvidence) {
+  if (evidence && (!digest || evidence.sourceDigest !== digest))
+    throw new ReportError('Replies belong to a different run');
+}
+function hasError(a: Attempt) {
+  return a.status === 'error' || a.checks.some((c) => c.status === 'failed');
+}
+function hasWarning(a: Attempt) {
+  return a.status === 'ok' && a.checks.some((c) => c.status === 'warning');
+}
+function checkDetail(c: Extract<Attempt, { status: 'ok' }>['checks'][number]) {
+  const title = { passed: 'Passed', failed: 'Technical error', warning: 'Warning', unknown: 'Unknown' }[
+    c.status
+  ];
+  const parts = [checkLabel[c.kind]];
+  if (c.scope === 'speech') parts.push('Direct speech');
+  if (c.severity === 'warning' && c.status !== 'warning') parts.push('Diagnostic');
+  // Ordinals identify private rules. They are not scores or the expected text.
+  if (/^\d+$/.test(c.target)) {
+    if (c.kind !== 'exact_answer') parts.push('Rule #' + c.target);
+  } else if (c.kind !== 'no_dialogue' || c.status === 'unknown') parts.push(c.target);
+  return '<div class="check ' + c.status + '"><b>' + title + '</b> ' + parts.map(esc).join(' · ') + '</div>';
+}
+
+function turn(a: Attempt, notes: Note[], votes?: Vote[], replies?: ReplyEvidence) {
+  const reply = replies?.lookup(a);
+  const request = replies?.request?.(a);
+  const user =
+    request === undefined
+      ? ''
+      : `<div class="user-request"><b>User request</b><blockquote dir="auto">${esc(request || 'No user text remained after processing.')}</blockquote></div>`;
+  const excerpt =
+    reply === undefined
+      ? ''
+      : `${user}<div class="model-reply"><b>Model reply</b><blockquote dir="auto">${esc(reply || 'No text remained after processing.')}</blockquote></div>`;
+  const tone = hasError(a) ? 'error' : notes.length || hasWarning(a) ? 'warn' : 'calm';
   const label =
-    notes[0]?.detail ?? (a.status === 'ok' && a.checks.length ? 'Checks passed' : 'No issues flagged');
+    (hasError(a) && a.status === 'ok' ? 'Technical error · ' : '') +
+    (hasWarning(a) ? 'Warning · ' : '') +
+    (notes[0]?.detail ?? (a.status === 'ok' && a.checks.length ? 'Checks passed' : 'No issues flagged'));
   const facts =
     a.status === 'ok'
       ? `<div class="facts"><span>Prompt · ${fmt(a.context.prompt_tokens)} tokens</span><span>Reply · ${fmt(a.context.completion_tokens)} tokens</span><span>Time · ${fmt(a.duration_ms)} ms</span></div>
-    ${a.checks.map((c) => `<div class="check ${c.status}"><b>${c.status === 'passed' ? 'Passed' : c.status === 'failed' ? 'Mismatch' : 'Unknown'}</b> ${checkLabel[c.kind]} · ${esc(c.target)}</div>`).join('')}
+    ${a.checks.map(checkDetail).join('')}
     ${
       a.lore?.entries
         .filter((e) => e.activated || e.reason === 'budget_cut')
@@ -220,13 +321,13 @@ function turn(a: Attempt, notes: Note[], votes?: Vote[]) {
         .join('') ?? ''
     }`
       : '';
-  return `<details id="line-${a.line}" class="turn ${tone}" data-model="${esc(a.model_id)}" data-scenario="${esc(a.scenario_id)}" data-flag="${notes.length > 0}">
+  return `<details id="line-${a.line}" class="turn ${tone}" data-model="${esc(a.model_id)}" data-scenario="${esc(a.scenario_id)}" data-flag="${notes.length > 0}" data-error="${hasError(a)}" data-warning="${hasWarning(a)}">
     <summary><b>Turn ${a.turn}</b><span>${esc(a.model_id)}</span><span class="issue">${esc(label)}${notes.length > 1 ? ' +' + (notes.length - 1) : ''}</span><span class="location">${esc(a.scenario_id)} · seed ${a.seed} · line ${a.line}</span></summary>
-    <div class="evidence">${facts}${votes ? turnScores(votes) : ''}${notes.map((n) => `<p><b>${esc(n.detail)}</b> · ${recommendation(n.key)[1]}</p>`).join('')}</div>
+    <div class="evidence">${excerpt}${facts}${votes ? turnScores(votes) : ''}${notes.map((n) => `<p><b>${esc(n.detail)}</b> · ${recommendation(n.key)[1]}</p>`).join('')}</div>
   </details>`;
 }
 
-function review(v: View, notes: Note[][], jury?: Jury) {
+function review(v: View, notes: Note[][], jury?: Jury, replies?: ReplyEvidence) {
   const votes = new Map(jury?.items.map((item) => [item.line, item.votes]));
   function filter(id: string, label: string, options: string[]) {
     if (options.length < 2) return '';
@@ -234,14 +335,14 @@ function review(v: View, notes: Note[][], jury?: Jury) {
   }
   const flagged = notes.filter((n) => n.length).length;
   return `<section id="turns" class="section card review"><div class="line-header"><h2>Turn review</h2>
-    <div class="filters"><select id="focus" aria-label="Filter turns"><option value="all">All attempts · ${v.attempts.length}</option><option value="flag" ${flagged ? 'selected' : ''}>Needs attention · ${flagged}</option></select>
+    <div class="filters"><select id="focus" aria-label="Filter turns"><option value="all">All attempts · ${v.attempts.length}</option><option value="flag" ${flagged ? 'selected' : ''}>Needs attention · ${flagged}</option><option value="error">Technical errors · ${v.attempts.filter(hasError).length}</option><option value="warning">Warnings · ${v.attempts.filter(hasWarning).length}</option></select>
     ${filter(
       'model',
       'All models',
       v.models.map((m) => m.id),
     )}${filter('scenario', 'All scenarios', v.scenarios)}</div></div>
-    <p class="caption">Expand a turn to inspect its checks. Line numbers refer to attempts in the original journal.</p>
-    ${v.attempts.map((a, i) => turn(a, notes[i]!, votes.get(a.line))).join('')}
+    <p class="caption">${replies?.request ? 'Expand a turn to read the user request, the model reply and the checks for that exchange.' : replies ? 'Expand a turn to read the model reply alongside its checks.' : 'Expand a turn to inspect its checks. Reply text is not included in this report. Ask the organizer for an excerpt using the model, scenario, seed and turn shown here.'}</p>
+    ${v.attempts.map((a, i) => turn(a, notes[i]!, votes.get(a.line), replies)).join('')}
     <p id="empty" role="status" ${v.attempts.length ? 'hidden' : ''}>No attempts match these filters.</p></section>`;
 }
 
@@ -264,7 +365,7 @@ function placement(p?: Placement) {
   const score = p.score === null ? 'Awaiting ratings' : 'Jury score · ' + p.score.toFixed(2) + ' / 5';
   return `<div class="place"><strong>${place}</strong><span>${score}</span></div>`;
 }
-function render(v: View, jury?: Jury, result?: Placement) {
+function render(v: View, jury?: Jury, result?: Placement, replies?: ReplyEvidence) {
   const feedback = jurySection(v, jury);
   const notes = v.attempts.map(findings);
   const author = v.author ? `<span>${icon('user')}${esc(v.author)}</span>` : '';
@@ -279,14 +380,20 @@ function render(v: View, jury?: Jury, result?: Placement) {
 <main class="wrap"><div class="hero"><div class="heading"><div class="eyebrow">Personal report</div><h1>${esc(v.title)}</h1>
 <div class="meta">${author}<span>${icon('layers')}${noun(v.scenarios.length, 'scenario')}</span><span>${icon('chart')}${noun(v.models.length, 'model')}</span></div></div>
 <div class="scene" aria-hidden="true">${illustration}</div></div>
-${placement(result)}${overview(v)}${charts(v)}${comparison(v)}${feedback}${recommendations(v, notes)}${review(v, notes, jury)}
+${placement(result)}${overview(v)}${charts(v)}${comparison(v)}${feedback}${recommendations(v, notes)}${review(v, notes, jury, replies)}
 <footer>MORS Bench · Creator Lab <span>Automated checks do not assess writing quality.</span></footer></main>
 <script>${client}</script></body></html>`;
 }
 
-export function renderReport(metrics: unknown, options: Personalization = {}, feedback?: unknown) {
+export function renderReport(
+  metrics: unknown,
+  options: Personalization = {},
+  feedback?: unknown,
+  replies?: ReplyEvidence,
+) {
   const data = validate(metrics);
-  return render(view(data, options), validateJury(data, feedback));
+  checkSource(data.source_digest, replies);
+  return render(view(data, options), validateJury(data, feedback), undefined, replies);
 }
 
 export function renderBatch(
@@ -294,11 +401,13 @@ export function renderBatch(
   manifest: unknown,
   feedback?: unknown,
   placements?: ReadonlyMap<string, Placement>,
+  replies?: ReplyEvidence,
 ) {
   const data = validate(metrics);
+  checkSource(data.source_digest, replies);
   const jury = validateJury(data, feedback);
   return participants(manifest).map(({ id, ...options }) => ({
     filename: id + '.report.html',
-    html: render(view(data, options), jury, placements?.get(id)),
+    html: render(view(data, options), jury, placements?.get(id), replies),
   }));
 }

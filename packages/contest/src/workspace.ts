@@ -85,6 +85,8 @@ type Draft = {
   title: string;
   judges: number;
   minimum: number;
+  includeReplies?: boolean;
+  includeRequests?: boolean;
   seeds: number[];
   models: Model[];
   entries: (Assets & { id: string; title: string; author?: string })[];
@@ -99,6 +101,8 @@ const validate = new Ajv({ ownProperties: true }).compile<Draft>(
       title: label,
       judges: positive,
       minimum: positive,
+      includeReplies: { type: 'boolean' },
+      includeRequests: { type: 'boolean' },
       seeds: { ...list({ type: 'integer', minimum: 0, maximum: 2147483647 }, 1, 100), uniqueItems: true },
       models: list({ type: 'object' }, 0, 100),
       entries: list(object({ ...files, id, title: label, author: label }, ['id', 'title'])),
@@ -194,6 +198,8 @@ function setup(dir: string, d: Draft, replacement?: Expectations | null) {
         (validate.errors![0]?.instancePath || '/') +
         '. Check required fields and IDs.',
     );
+  if (d.includeRequests && !d.includeReplies)
+    throw new ContestError('User requests require model replies in private reports');
   if (d.minimum > d.judges) throw new ContestError('Required ratings cannot exceed the number of jurors.');
   if (new Set(d.entries.map((e) => e.id.toLowerCase())).size !== d.entries.length)
     throw new ContestError('Entry IDs must be unique.');
@@ -252,6 +258,8 @@ function setup(dir: string, d: Draft, replacement?: Expectations | null) {
     title: d.title,
     judges: d.judges,
     min_reviews: d.minimum,
+    ...(d.includeReplies && { include_replies: true }),
+    ...(d.includeRequests && { include_requests: true }),
     entries,
     suite: 'suite.json',
     ...(checks && { expectations: checks }),

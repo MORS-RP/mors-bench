@@ -1507,6 +1507,25 @@ progress {
   border: 1px solid var(--line);
   border-left: 3px solid var(--accent);
 }
+.check-options {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
+  gap: 10px;
+}
+.check-options select {
+  min-width: 0;
+  width: 100%;
+}
+.check-chip.diagnostic b {
+  color: var(--amber, #edbc78);
+}
+.check-row:has(.check-severity option[value="warning"]:checked) {
+  border-left-color: var(--amber, #edbc78);
+}
+.check-row:not(:has(.check-scope option[value="speech"]:checked)) .speech-help {
+  display: none;
+}
 .check-row > .mini {
   margin-top: 22px;
 }

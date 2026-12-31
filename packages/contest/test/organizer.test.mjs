@@ -1627,7 +1627,10 @@ test(
       contains_any: [['reply', 'answer']], occurrence_count: [{ phrase: 'reply', min: 1, max: 1 }],
       word_count: { min: 1, max: 3 }, line_count: { max: 1 }, memory_recall: ['reply'],
     });
+    expectations.checks[0].options = [{ kind: 'exact_answer', scope: 'speech', severity: 'warning' }];
     expectations.checks[1].cross_turn_repetition = 8;
+    expectations.checks[1].no_dialogue = true;
+    expectations.checks[1].options = [{ kind: 'no_dialogue', severity: 'warning' }];
     const updated = await req('save', { draft, expectations });
     assert.notEqual(updated.draft.checks, s.draft.checks);
     assert.deepEqual(updated.checkEditor.document, expectations);

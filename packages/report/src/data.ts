@@ -83,9 +83,17 @@ const success = object({
       capture_errors: num,
     }),
   ),
-  checks: list(
-    object({ kind: { enum: kinds }, target: str, status: { enum: ['passed', 'failed', 'unknown'] } }),
-  ),
+  checks: list({
+    type: 'object',
+    required: ['kind', 'target', 'status'],
+    properties: {
+      kind: { enum: kinds },
+      target: str,
+      status: { enum: ['passed', 'failed', 'warning', 'unknown'] },
+      scope: { enum: ['reply', 'speech'] },
+      severity: { enum: ['error', 'warning'] },
+    },
+  }),
 });
 const failure = object({
   ...key,
@@ -146,7 +154,17 @@ export function validate(input: unknown): Report {
     if (!models.has(a.model_id) || !names.has(a.scenario_id) || lines.has(a.line) || accepted.has(k))
       throw new ReportError('Inconsistent Metrics attempts');
     lines.add(a.line);
-    if (a.status === 'ok') accepted.add(k);
+    if (a.status === 'ok') {
+      if (
+        a.checks.some(
+          (c) =>
+            (c.status === 'warning' && c.severity !== 'warning') ||
+            (c.status === 'failed' && c.severity === 'warning'),
+        )
+      )
+        throw new ReportError('Inconsistent check severity');
+      accepted.add(k);
+    }
   }
   return input;
 }
@@ -163,6 +181,8 @@ export interface View {
     checks: number;
     passed: number;
     failed: number;
+    warnings: number;
+    diagnosticPassed: number;
     unknown: number;
     missing: number;
   }[];
@@ -189,7 +209,9 @@ export function view(report: Report, recipient: Personalization): View {
     );
     const rows = replies.filter((a) => a.model_id === model_id);
     const outcomes = rows.flatMap((a) => a.checks);
-    const passed = outcomes.filter((c) => c.status === 'passed').length;
+    const passed = outcomes.filter((c) => c.status === 'passed' && c.severity !== 'warning').length;
+    const diagnosticPassed = outcomes.filter((c) => c.status === 'passed' && c.severity === 'warning').length;
+    const warnings = outcomes.filter((c) => c.status === 'warning').length;
     const failed = outcomes.filter((c) => c.status === 'failed').length;
     if (rows.length > planned || outcomes.length > checks)
       throw new ReportError('Metrics exceed the test plan');
@@ -200,7 +222,9 @@ export function view(report: Report, recipient: Personalization): View {
       checks,
       passed,
       failed,
-      unknown: outcomes.length - passed - failed,
+      diagnosticPassed,
+      warnings,
+      unknown: outcomes.filter((c) => c.status === 'unknown').length,
       missing: checks - outcomes.length,
     };
   });

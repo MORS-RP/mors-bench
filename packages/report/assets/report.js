@@ -13,7 +13,7 @@
       scenario = id('scenario')?.value;
     for (const row of rows) {
       row.hidden =
-        (id('focus').value === 'flag' && row.dataset.flag !== 'true') ||
+        (id('focus').value !== 'all' && row.dataset[id('focus').value] !== 'true') ||
         (model && model !== row.dataset.model) ||
         (scenario && scenario !== row.dataset.scenario) ||
         false;

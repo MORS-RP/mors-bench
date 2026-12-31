@@ -216,3 +216,11 @@ const round = await runContest(file, { out: 'runs/ferry' })
 // After all jurors have returned their ballots:
 const result = await finishContest('runs/ferry', { out: 'runs/ferry-final' })
 ```
+
+### Editing speech and severity
+
+In **Scenes → Edit checks** choose **Full reply** or **Direct speech** for a text rule. The latter combines every utterance in quotation marks or on a dialogue line starting with a dash. Bare replies are checked in full. Use **No dialogue** to flag explicit speech during a silent beat. These checks cannot attribute a line to a speaker.
+
+Select **Technical error** or **Diagnostic warning** independently for each row. Only technical outcomes count toward the technical pass rate. Warnings have separate counts in standings and personal reports. Neither affects jury scores. Existing JSON defaults to full replies and technical errors. Export the entire checks file to retain per-rule options.
+
+In **Contest settings → Private report content**, choose checks and feedback only (the default), model replies only (`"include_replies": true`), or full turns (also set `"include_requests": true`). Full turns show each author the test message immediately followed by the corresponding model reply for their entry. This discloses the player lines in that entry’s scenes. Existing reply-only rounds keep their original visibility. Other entries, system prompts, the organizer journal and raw Traces stay private. Review the preview before releasing results.

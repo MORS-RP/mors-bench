@@ -147,6 +147,7 @@ try {
   const expectations = JSON.parse(readFileSync(contestChecks, 'utf8'));
   Object.assign(expectations.checks[0], {
     exact_answer: 'The exact answer',
+    options: [{ kind: 'exact_answer', severity: 'warning', scope: 'speech' }],
     contains_any: [['hello', 'welcome']],
     occurrence_count: [{ phrase: 'hello', max: 1 }],
     word_count: { min: 1 },
@@ -156,6 +157,9 @@ try {
   expectations.checks[1].cross_turn_repetition = 8;
   writeFileSync(contestChecks, JSON.stringify(expectations));
   const manifest = 'contest/contest.json';
+  const manifestPath = join(dir, manifest);
+  const privateReport = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  writeFileSync(manifestPath, JSON.stringify({ ...privateReport, include_replies: true, include_requests: true }));
   assert.equal(contestCLI('plan', manifest).entries, 2);
   assert.equal(contestCLI('run', manifest, '--out', 'competition').sheets, 2);
   assert.equal(contestCLI('finish', 'competition', '--preview', '--out', 'preview').below_minimum, 4);
@@ -188,7 +192,13 @@ try {
   assert.doesNotMatch(table, /Private feedback|Demo author/);
   const personal = readFileSync(join(dir, 'final/reports/entry-01.report.html'), 'utf8');
   assert.match(personal, /Private feedback/);
-  assert.match(personal, /Exact answer mismatch/);
+  assert.match(personal, /The spoken reply did not match the requested answer/);
+  assert.match(personal, /data-warning="true"/);
+  assert.match(personal, /<b>User request<\/b>/);
+  assert.match(personal, /How can I get to Rose Island/);
+  assert.doesNotMatch(table, /How can I get to Rose Island/);
+  assert.match(personal, /<blockquote dir="auto">/);
+  assert.doesNotMatch(personal, /Read the reply in the journal/);
   assert.match(personal, /No cross-turn repetition/);
   const lab = spawn(join(dir, 'node_modules/.bin/mors-creator-lab'), ['--port', '0'], {
     cwd: dir,

@@ -19,6 +19,8 @@ interface Manifest {
   expectations?: string;
   judges: number;
   min_reviews?: number;
+  include_replies?: boolean;
+  include_requests?: boolean;
   entries: Entry[];
 }
 const valid = new Ajv({ ownProperties: true }).compile<Manifest>(
@@ -32,6 +34,8 @@ function validate(input: unknown) {
     const e = valid.errors![0]!;
     throw new ContestError('Invalid contest manifest at ' + (e.instancePath || '/') + ' · ' + e.message);
   }
+  if (input.include_requests && !input.include_replies)
+    throw new ContestError('User requests require model replies in private reports');
   if ((input.min_reviews ?? 1) > input.judges) throw new ContestError('min_reviews exceeds the panel size');
   if (new Set(input.entries.map((e) => e.id.toLowerCase())).size !== input.entries.length)
     throw new ContestError('Duplicate entry ID');
@@ -106,6 +110,8 @@ export function expand(snapshot: Snapshot) {
     participants,
     checks,
     judges: manifest.judges,
+    includeReplies: manifest.include_replies === true,
+    includeRequests: manifest.include_requests === true,
     minReviews: manifest.min_reviews ?? 1,
     title: manifest.title,
   };

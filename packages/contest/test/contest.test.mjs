@@ -199,6 +199,11 @@ test(
       title: '<script>bad()</script>',
       author: 'Third author',
     });
+    const checkFile = join(folder, 'checks.json');
+    const config = read(checkFile);
+    config.checks[0].exact_answer = 'Never spoken';
+    config.checks[0].options = [{ kind: 'exact_answer', scope: 'speech', severity: 'warning' }];
+    write(checkFile, config);
     suite.models.push({ ...suite.models[0], id: 'other' });
     save();
     await runContest(file, { out });
@@ -221,9 +226,12 @@ test(
     assert.equal(result.entries[0].models.length, 2);
     assert.equal(result.entries[0].models[1].score, 4);
     assert.equal(result.entries[0].technical.planned, 8);
+    assert.deepEqual(result.entries[0].technical.diagnostics, { warnings: 2, known: 2, planned: 2 });
+    assert.equal(result.entries[0].models[0].technical.diagnostics.warnings, 1);
     assert.equal(result.entries[0].ratings, 6);
     const html = txt(join(finish, 'results.standings.html'));
     assert.match(html, /&lt;script&gt;bad/);
+    assert.match(html, /<td data-label="Warnings">2 \/ 2/);
     assert.doesNotMatch(
       html + JSON.stringify(result),
       /Demo author|Third author|Alpha note|Beta note|Other note|Private model text|127\.0\.0\.1|source_digest|\.ballot|chat\.bells|[а-яА-Я]/,
@@ -259,5 +267,68 @@ test(
     writeFileSync(journal, txt(journal).replaceAll('Private model text', 'Different model text'));
     await assert.rejects(finishContest(out, { out: finish }), /changed/);
     assert.equal(existsSync(finish), false);
+  }),
+);
+
+test(
+  'an organizer can include stored model replies only in private reports',
+  setup(async ({ file, manifest, save, out, finish }) => {
+    manifest.include_replies = true;
+    save();
+    await runContest(file, { out });
+    await finishContest(out, { out: finish, preview: true });
+    const html = txt(join(finish, 'reports/entry-01.report.html'));
+    assert.match(html, /Model reply/);
+    assert.doesNotMatch(html, /class="user-request"|How can I get to Rose Island/);
+    assert.match(html, /Private model text/);
+    assert.doesNotMatch(html, /\[BELL 1\]|entry-2\.scene/);
+    assert.doesNotMatch(txt(join(finish, 'results.standings.html')), /Private model text/);
+  }),
+);
+test(
+  'a round sealed before severity support can still finish with the same evidence',
+  setup(async ({ file, out, finish, review }) => {
+    await runContest(file, { out });
+    const path = join(review, 'run.metrics.json');
+    const metrics = read(path);
+    const totals = [
+      metrics.totals,
+      ...metrics.models.flatMap((m) => [m.totals, ...m.scenarios.map((s) => s.totals)]),
+    ];
+    for (const t of totals) {
+      delete t.checks.no_dialogue;
+      for (const c of Object.values(t.checks)) {
+        delete c.warnings;
+        delete c.diagnostic_passed;
+      }
+    }
+    write(path, metrics);
+    await finishContest(out, { out: finish, preview: true });
+    metrics.totals.checks.delivered.passed++;
+    write(path, metrics);
+    await assert.rejects(finishContest(out, { out: finish + '-mismatch', preview: true }), /Metrics changed/);
+  }),
+);
+
+test(
+  'full turns show player lines only in the selected private report',
+  setup(async ({ file, manifest, save, out, finish }) => {
+    manifest.include_requests = true;
+    save();
+    await assert.rejects(planContest(file), /require model replies/);
+    manifest.include_replies = true;
+    save();
+    await runContest(file, { out });
+    await finishContest(out, { out: finish, preview: true });
+    const html = txt(join(finish, 'reports/entry-01.report.html'));
+    assert.equal((html.match(/class="user-request"/g) ?? []).length, 2);
+    assert.match(html, /How can I get to Rose Island[^<]*<\/blockquote><\/div><div class="model-reply">/);
+    assert.match(html, /How many times has it rung/);
+    assert.doesNotMatch(html, /entry-2\.scene/);
+    for (const ext of ['html', 'json'])
+      assert.doesNotMatch(
+        txt(join(finish, 'results.standings.' + ext)),
+        /How can I get to Rose Island|Private model text/,
+      );
   }),
 );

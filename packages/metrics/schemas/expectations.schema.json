@@ -21,15 +21,29 @@
             "type": "object", "minProperties": 1,
             "propertyNames": { "pattern": "^(chat|state\\.[a-z][a-z0-9_]{0,63})\\.[a-z][a-z0-9_]{0,63}$" }
           },
-          "contains": { "$ref": "#/definitions/literals" },
-          "excludes": { "$ref": "#/definitions/literals" },
+          "contains": { "$ref": "#/definitions/scoped_literals" },
+          "excludes": { "$ref": "#/definitions/scoped_literals" },
           "exact_answer": { "type": "string", "pattern": "\\S" },
           "contains_any": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/literals" } },
           "memory_recall": { "$ref": "#/definitions/literals" },
           "occurrence_count": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/occurrences" } },
           "word_count": { "$ref": "#/definitions/range" },
           "line_count": { "$ref": "#/definitions/range" },
-          "cross_turn_repetition": { "type": "integer", "minimum": 2, "maximum": 64 }
+          "cross_turn_repetition": { "type": "integer", "minimum": 2, "maximum": 64 },
+          "no_dialogue": { "const": true },
+          "options": {
+            "type": "array", "minItems": 1,
+            "items": {
+              "type": "object", "additionalProperties": false, "required": ["kind"],
+              "anyOf": [{ "required": ["scope"] }, { "required": ["severity"] }],
+              "properties": {
+                "kind": { "enum": ["delivered", "absent", "state_after", "contains", "excludes", "exact_answer", "contains_any", "memory_recall", "occurrence_count", "word_count", "line_count", "cross_turn_repetition", "no_dialogue"] },
+                "index": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                "scope": { "enum": ["reply", "speech"] },
+                "severity": { "enum": ["error", "warning"] }
+              }
+            }
+          }
         }
       }
     }
@@ -50,6 +64,10 @@
     "refs": {
       "type": "array", "uniqueItems": true, "minItems": 1,
       "items": { "type": "string", "pattern": "^[^\\s/]+/[^\\s/]+$" }
+    },
+    "scoped_literals": {
+      "type": "array", "minItems": 1,
+      "items": { "type": "string", "pattern": "\\S" }
     },
     "literals": {
       "type": "array", "uniqueItems": true, "minItems": 1,

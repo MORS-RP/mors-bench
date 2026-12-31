@@ -77,7 +77,28 @@ Use the [expectations schema](schemas/expectations.schema.json) and [lighthouse 
 - `occurrence_count: [{"phrase":"Finch","min":1,"max":1}]` counts non-overlapping whole phrases. `word_count: {"max":10}` counts tokens and `line_count: {"min":1,"max":1}` counts nonblank lines. Give at least one inclusive bound. Zero is valid.
 - `memory_recall: ["C14", "81"]` checks whole facts supplied by the author. A simple identifier can also match separated digits or English number words such as “C fourteen” and “eighty-one”. It cannot infer facts or judge whether a character actually remembers them.
 - `cross_turn_repetition: 8` flags a shared sequence of at least eight consecutive words with any one earlier successful reply in the same model, scenario and seed. Choose 2–64 words from turn two onward. Shorter replies pass. This is a review signal and can include intentional quotations.
-- Each listed reference, variable or phrase counts separately. `pass_rate` divides passes by passes plus failures. Unknown checks and planned checks without a successful reply (`unobserved`) are reported separately. A rate with no known outcomes is null. There is no overall contest score.
+- Each listed reference, variable or phrase counts separately. `pass_rate` divides technical passes by technical passes plus errors. Diagnostic results have their own counters. Unknown checks and planned checks without a successful reply (`unobserved`) are reported separately. A rate with no known outcomes is null. There is no overall contest score.
+
+### Direct speech and diagnostic warnings
+
+A rule without options retains its full-reply, technical behavior. This turn checks for a spoken password and treats additional speech as a diagnostic.
+
+```json
+{
+  "scenario_id": "door",
+  "turn": 2,
+  "contains_any": [["Vesper"]],
+  "exact_answer": "Vesper",
+  "options": [
+    { "kind": "contains_any", "scope": "speech" },
+    { "kind": "exact_answer", "scope": "speech", "severity": "warning" }
+  ]
+}
+```
+
+Each option addresses one assertion by `kind` and optional one-based `index` within that kind (default 1, object entry order for state values). Repeated settings, missing targets and unsupported scopes are invalid. Set `severity` to `error` or `warning`. Technical outcomes count toward `passed` and `failed`. A successful diagnostic counts toward `diagnostic_passed`, a mismatch has status `warning` and counts toward `warnings`. Unknown and unobserved checks stay separate. No check changes jury scores.
+
+For text rules except cross-turn repetition, set `scope` to `reply` or `speech`. Speech joins all marked utterances in order, one per line. It recognizes straight, curly, guillemet and CJK quotes and dialogue lines starting with an em or en dash and a space. The full text is used for bare replies. An unclosed quote makes the scoped outcome unknown. A separate `"no_dialogue": true` check flags marked speech during a silent beat. Unmarked prose is treated as narration for that check. These conventions cannot identify a speaker, distinguish all quoted references from dialogue or interpret negation.
 
 ## JavaScript
 

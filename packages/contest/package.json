@@ -1,6 +1,6 @@
 {
   "name": "@mors-rp/bench-contest",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "Run a local MORS Creator Lab contest and build offline standings and personal reports",
   "type": "module",
   "license": "Apache-2.0",
@@ -16,8 +16,8 @@
   "scripts": { "build": "tsc -p tsconfig.json", "prepack": "npm run build" },
   "dependencies": {
     "@mors-rp/bench-runner": "0.2.2",
-    "@mors-rp/bench-metrics": "0.4.0",
-    "@mors-rp/bench-report": "0.6.0",
+    "@mors-rp/bench-metrics": "0.5.0",
+    "@mors-rp/bench-report": "0.7.0",
     "@mors-rp/bench-judge": "0.9.0",
     "ajv": "^8.20.0"
   },

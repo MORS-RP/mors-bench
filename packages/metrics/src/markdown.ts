@@ -25,7 +25,8 @@ function notes(a: Attempt) {
       items.push(label(e.ref) + ' ' + label(e.reason ?? e.result));
   }
   for (const c of a.checks)
-    if (c.status !== 'passed') items.push(c.status + ' ' + c.kind + ' ' + label(c.target));
+    if (c.status !== 'passed')
+      items.push(c.status + (c.scope === 'speech' ? ' speech ' : ' ') + c.kind + ' ' + label(c.target));
   return items;
 }
 
@@ -106,9 +107,20 @@ function detail(t: Totals) {
   if (checks.length) {
     lines.push(
       [
-        '| Check | Passed | Failed | Unknown | Unobserved | Pass rate on known results |',
-        '| --- | ---: | ---: | ---: | ---: | ---: |',
-        ...checks.map(([k, v]) => row(k, v.passed, v.failed, v.unknown, v.unobserved, pct(v.pass_rate))),
+        '| Check | Technical passes | Errors | Diagnostic passes | Warnings | Unknown | Unobserved | Technical pass rate |',
+        '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+        ...checks.map(([k, v]) =>
+          row(
+            k,
+            v.passed,
+            v.failed,
+            v.diagnostic_passed,
+            v.warnings,
+            v.unknown,
+            v.unobserved,
+            pct(v.pass_rate),
+          ),
+        ),
       ].join('\n'),
     );
   }
@@ -133,7 +145,7 @@ export function markdown(report: Report) {
       '## ' + model.model_id,
       [
         '| Scenario | Turns | Prompt tokens | Reply tokens | Peak use | Lore delivered / activated |',
-        '| --- | ---: | ---: | ---: | ---: | ---: |',
+        '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
         ...model.scenarios.map(({ scenario_id, planned_turns, totals: t }) => {
           const n = t.successful_turns;
           return row(

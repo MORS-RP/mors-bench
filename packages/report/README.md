@@ -68,7 +68,7 @@ The optional third argument of `renderReport` and `renderBatch` accepts the pars
 
 ## Privacy and API
 
-The CLI creates private files with mode 0600 and new directories with mode 0700 where supported. Existing outputs are never replaced. Reports contain metadata including author, title, model and scenario ids, entry references, state variable names, seeds, line numbers and measurements. Keep identifiers suitable for sharing. No prompts, transcripts, expected phrases, state values, raw Traces or server addresses are embedded. The generator never distributes reports. Check a file before sending it to the intended author.
+The CLI creates private files with mode 0600 and new directories with mode 0700 where supported. Existing outputs are never replaced. Reports contain metadata including author, title, model and scenario ids, entry references, state variable names, seeds, line numbers and measurements. Keep identifiers suitable for sharing. By default the report omits prompts, transcripts, expected phrases, state values, raw Traces and server addresses. For private delivery, pass `await readReplies(journalPath)` as the fourth argument to `renderReport` or fifth to `renderBatch`. It must match the run digest. Each selected successful turn then includes its stored model reply as escaped text. To also show the user message immediately above that reply, use `await readReplies(journalPath, { includeRequests: true })`. Both messages come from the same successful attempt. The user message is the stored MORS text when available, otherwise the scripted user line. This reveals the selected player lines to their recipient. The model's system prompt and raw Trace stay private. A model can repeat details from the prompt, so review the output before sharing. The generator never distributes reports. Check a file before sending it to the intended author.
 
 ```js
 import { analyze } from '@mors-rp/bench-metrics'
@@ -81,3 +81,7 @@ const files = renderBatch(metrics, [{ id: 'keeper', scenarios: ['missed-ferry'] 
 ```
 
 Reports, jury sheets and standings share the MORS coastal artwork and [Nunito](assets/OFL.txt) under the SIL Open Font License 1.1. Each document includes the font notice and works offline. An embedding site can supply its own presentation in the marked theme and logo regions. Existing HTML files retain the design they were generated with.
+
+### Technical checks and warnings
+
+The technical pass rate excludes diagnostics, unknowns and missing turns. Each model shows its warning count separately. Filter turns by technical errors or warnings. A turn with both appears in both filters. Direct speech is labeled in the evidence. The optional reply view uses the stored reply after MORS processing.

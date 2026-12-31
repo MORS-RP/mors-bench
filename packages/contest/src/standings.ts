@@ -4,10 +4,17 @@ import { ContestError, type Plan } from './plan.js';
 
 function checks(rows: Report['attempts']) {
   const outcomes = rows.flatMap((r) => (r.status === 'ok' ? r.checks : []));
+  const technical = outcomes.filter((c) => c.severity !== 'warning');
+  const diagnostics = outcomes.filter((c) => c.severity === 'warning');
   return {
-    passed: outcomes.filter((c) => c.status === 'passed').length,
-    known: outcomes.filter((c) => c.status !== 'unknown').length,
-    planned: outcomes.length,
+    passed: technical.filter((c) => c.status === 'passed').length,
+    known: technical.filter((c) => c.status !== 'unknown').length,
+    planned: technical.length,
+    diagnostics: {
+      warnings: diagnostics.filter((c) => c.status === 'warning').length,
+      known: diagnostics.filter((c) => c.status !== 'unknown').length,
+      planned: diagnostics.length,
+    },
   };
 }
 const rounded = (n: number) => Math.round((n + 1e-10) * 100) / 100;

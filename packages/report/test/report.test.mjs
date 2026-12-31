@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { analyze } from '@mors-rp/bench-metrics';
 import { bench, header } from '../../endpoint/test/helpers.mjs';
 import { runSuite } from '@mors-rp/bench-runner';
-import { renderBatch, renderReport } from '../dist/report.js';
+import { readReplies, renderBatch, renderReport } from '../dist/report.js';
 
 const cli = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
@@ -47,9 +47,21 @@ test('standalone document embeds assets and charts, identifies evidence and neve
     const options = { title: 'Lighthouse', author: 'Name & alias' };
     const report = renderReport(metrics, options);
     assert.equal(report, renderReport(metrics, options));
-    const legacy = JSON.parse(JSON.stringify(metrics, (key, value) =>
-      ['exact_answer', 'contains_any', 'occurrence_count', 'word_count', 'line_count',
-       'memory_recall', 'cross_turn_repetition'].includes(key) ? undefined : value));
+    const legacy = JSON.parse(
+      JSON.stringify(metrics, (key, value) =>
+        [
+          'exact_answer',
+          'contains_any',
+          'occurrence_count',
+          'word_count',
+          'line_count',
+          'memory_recall',
+          'cross_turn_repetition',
+        ].includes(key)
+          ? undefined
+          : value,
+      ),
+    );
     assert.equal(renderReport(legacy, options), report);
     input.checks[1].cross_turn_repetition = 2;
     input.checks[1].word_count = { max: 1 };
@@ -58,6 +70,12 @@ test('standalone document embeds assets and charts, identifies evidence and neve
     assert.match(advanced, /Reused 2 consecutive words/);
     assert.match(advanced, /Word count mismatch/);
     assert.doesNotMatch(advanced, /a secret phrase/);
+    input.checks[1].options = [{ kind: 'memory_recall', scope: 'speech', severity: 'warning' }];
+    const diagnostic = renderReport(await analyze(out, input), options);
+    assert.match(diagnostic, /data-warning="true"/);
+    assert.match(diagnostic, /Direct speech · Memory recall mismatch/);
+    assert.match(diagnostic, /<option value="warning">Warnings · 2/);
+    assert.doesNotMatch(diagnostic, /a secret phrase/);
     assert.match(report, /<h1>Lighthouse<\/h1>/);
     assert.match(report, /Name &amp; alias/);
     assert.match(report, /Model comparison/);
@@ -235,3 +253,75 @@ test(
     assert.notEqual(run(path, '--participants', list, '--out', batch).status, 0);
   }),
 );
+
+test('private replies are opt-in, escaped and selected by source, entry and turn', async () => {
+  await bench(
+    {
+      script: [
+        header,
+        { match: {}, repeat: true, reply: { text: 'Safe <script>boom()</script>. [BELL 1]' } },
+      ],
+    },
+    async ({ dir, base }) => {
+      const out = await journal(dir, base);
+      const data = await analyze(out, checks);
+      const evidence = await readReplies(out);
+      const [first, other] = data.models[0].scenarios.map((x) => x.scenario_id);
+      const manifest = [
+        { id: 'one', scenarios: [first] },
+        { id: 'two', scenarios: [other] },
+      ];
+      assert.doesNotMatch(renderReport(data), /Safe &lt;script|Read the reply in the journal/);
+      const [main, separate] = renderBatch(data, manifest, undefined, undefined, evidence);
+      assert.equal((main.html.match(/<blockquote dir="auto">/g) ?? []).length, 4);
+      assert.equal((separate.html.match(/<blockquote dir="auto">/g) ?? []).length, 2);
+      assert.match(main.html, /Safe &lt;script&gt;boom/);
+      assert.doesNotMatch(main.html, /\[BELL 1\]|<script>boom|unrelated private text|separate-submission/);
+      assert.match(separate.html, /\[BELL 1\]/);
+      assert.doesNotMatch(
+        main.html + separate.html,
+        /class="user-request"|How can I get to Rose Island|unrelated private text/,
+      );
+      const turns = await readReplies(out, { includeRequests: true });
+      const [all, otherEntry] = renderBatch(data, manifest, undefined, undefined, turns);
+      assert.equal((all.html.match(/class="user-request"/g) ?? []).length, 4);
+      assert.equal((otherEntry.html.match(/class="user-request"/g) ?? []).length, 2);
+      assert.match(
+        all.html,
+        /How can I get to Rose Island[^<]*<\/blockquote><\/div><div class="model-reply">/,
+      );
+      assert.match(all.html, /How many times has it rung/);
+      assert.doesNotMatch(all.html, /unrelated private text|separate-submission|\[BELL 1\]/);
+      assert.match(otherEntry.html, /unrelated private text/);
+      assert.doesNotMatch(otherEntry.html, /How can I get to Rose Island|How many times has it rung/);
+      const failed = { ...data.attempts[0], status: 'error' };
+      assert.equal(turns.request(failed), undefined);
+      assert.equal(turns.lookup(failed), undefined);
+      assert.throws(
+        () => renderReport({ ...data, source_digest: 'wrong' }, {}, undefined, evidence),
+        /different run/,
+      );
+      const forged = structuredClone(data);
+      forged.attempts[0].seed += 1000;
+      assert.throws(() => renderReport(forged, {}, undefined, evidence), /selected attempt/);
+    },
+  );
+});
+
+test('user requests are escaped, preserve line breaks and come from the same stored turn', async () => {
+  await bench({ script }, async ({ dir, base }) => {
+    const out = await journal(dir, base);
+    const [header, ...rows] = readFileSync(out, 'utf8').trim().split('\n').map(JSON.parse);
+    const user = 'Line one\n</blockquote><script>unexpected()</script>';
+    rows[0].mors.user.content = user;
+    writeFileSync(out, [header, ...rows].map((r) => JSON.stringify(r) + '\n').join(''));
+    const metrics = await analyze(out, checks);
+    const turns = await readReplies(out, { includeRequests: true });
+    assert.equal(turns.request(metrics.attempts[0]), user);
+    assert.equal(turns.request(metrics.attempts[1]), rows[1].mors.user.content);
+    const html = renderReport(metrics, {}, undefined, turns);
+    assert.match(html, /Line one\n&lt;\/blockquote&gt;&lt;script&gt;unexpected/);
+    assert.doesNotMatch(html, /<script>unexpected/);
+    assert.throws(() => turns.request({ ...metrics.attempts[0], turn: 2 }), /selected attempt/);
+  });
+});

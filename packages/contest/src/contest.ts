@@ -13,7 +13,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { runSuite, validateSuite, type Turn } from '@mors-rp/bench-runner';
 import { analyze } from '@mors-rp/bench-metrics';
 import { prepare, collect } from '@mors-rp/bench-judge';
-import { renderBatch } from '@mors-rp/bench-report';
+import { readReplies, renderBatch } from '@mors-rp/bench-report';
 import { ContestError, expand, json, readSnapshot, type Snapshot } from './plan.js';
 import { standings } from './standings.js';
 import { renderStandings } from './html.js';
@@ -91,6 +91,30 @@ export async function runContest(file: string, options: RunOptions) {
   }
 }
 
+// Rounds already in review have a sealed Metrics 0.4 snapshot. Permit only
+// the exact old projection when all newly added measurements are empty.
+function matchesRecordedMetrics(saved: unknown, current: Awaited<ReturnType<typeof analyze>>) {
+  if (isDeepStrictEqual(saved, current)) return true;
+  if (
+    current.totals.checks.no_dialogue.planned ||
+    current.attempts.some((a) => a.status === 'ok' && a.checks.some((c) => c.severity || c.scope))
+  )
+    return false;
+  const legacy = structuredClone(current);
+  const totals = [
+    legacy.totals,
+    ...legacy.models.flatMap((m) => [m.totals, ...m.scenarios.map((s) => s.totals)]),
+  ];
+  for (const t of totals) {
+    Reflect.deleteProperty(t.checks, 'no_dialogue');
+    for (const c of Object.values(t.checks)) {
+      Reflect.deleteProperty(c, 'warnings');
+      Reflect.deleteProperty(c, 'diagnostic_passed');
+    }
+  }
+  return isDeepStrictEqual(saved, legacy);
+}
+
 export async function finishContest(
   round: string,
   { out, preview = false }: { out: string; preview?: boolean },
@@ -108,13 +132,16 @@ export async function finishContest(
   const ballots = names.map((f) => json(join(returned, f.name)));
   const jury = ballots.length ? collect(key, ballots) : undefined;
   const metrics = await analyze(join(round, 'run.jsonl'), plan.checks);
-  if (!isDeepStrictEqual(json(join(review, 'run.metrics.json')), metrics))
+  if (!matchesRecordedMetrics(json(join(review, 'run.metrics.json')), metrics))
     throw new ContestError('Run or Metrics changed after sheet generation');
   const result = standings(plan, metrics, jury, preview);
   const placements = new Map(
     result.entries.map(({ id, score, rank }) => [id, { rank, score, entries: result.entries.length }]),
   );
-  const reports = renderBatch(metrics, plan.participants, jury, placements);
+  const replies = plan.includeReplies
+    ? await readReplies(join(round, 'run.jsonl'), { includeRequests: plan.includeRequests })
+    : undefined;
+  const reports = renderBatch(metrics, plan.participants, jury, placements, replies);
   const table = renderStandings(result);
   newDir(out);
   newDir(join(out, 'reports'));

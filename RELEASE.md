@@ -5,12 +5,12 @@ The root workspace stays private. The five packages below make up a Creator Lab 
 | Review order | Package | Version | Git tag |
 | --- | --- | --- | --- |
 | 1 | `@mors-rp/bench-runner` | 0.2.2 | `bench-runner-v0.2.2` |
-| 2 | `@mors-rp/bench-metrics` | 0.4.0 | `bench-metrics-v0.4.0` |
-| 3 | `@mors-rp/bench-report` | 0.6.0 | `bench-report-v0.6.0` |
+| 2 | `@mors-rp/bench-metrics` | 0.5.0 | `bench-metrics-v0.5.0` |
+| 3 | `@mors-rp/bench-report` | 0.7.0 | `bench-report-v0.7.0` |
 | 4 | `@mors-rp/bench-judge` | 0.9.0 | `bench-judge-v0.9.0` |
-| 5 | `@mors-rp/bench-contest` | 0.18.0 | `bench-contest-v0.18.0` |
+| 5 | `@mors-rp/bench-contest` | 0.19.0 | `bench-contest-v0.19.0` |
 
-The expanded scene checks release stages only Metrics 0.4.0, Report 0.6.0 and Contest 0.18.0, in that order. Runner 0.2.2 and Judge 0.9.0 are already published. Judge 0.9.0 keeps its original exact dependencies on Metrics 0.3.2 and Report 0.5.0. The installed-package test exercises the full jury round with these pinned versions and the new contest checks.
+The release for direct speech checks, diagnostic warnings and full turns in private reports stages only Metrics 0.5.0, Report 0.7.0 and Contest 0.19.0, in that order. Runner 0.2.2 and Judge 0.9.0 are already published. Judge 0.9.0 keeps its original exact dependencies on Metrics 0.3.2 and Report 0.5.0. The installed-package test exercises the full jury round with these pinned versions and verifies that player requests and model replies stay out of public standings.
 
 ## Local preparation
 

@@ -6,6 +6,7 @@ const checkLabels = {
   contains: 'Reply contains',
   excludes: 'Reply excludes',
   exact_answer: 'Exact answer',
+  no_dialogue: 'No dialogue',
   contains_any: 'Contains any',
   occurrence_count: 'Occurrence count',
   word_count: 'Word count',
@@ -17,19 +18,32 @@ const checkLabels = {
   state_after: 'State after reply',
 };
 const checkHelp = {
-  exact_answer: 'Match the entire answer. Surrounding quotes and punctuation are allowed.',
+  exact_answer: 'Match the selected text exactly. Surrounding quotes and punctuation are allowed.',
+  no_dialogue:
+    'Flag speech in quotation marks or on a dialogue line starting with a dash. Unmarked prose is treated as narration.',
   contains_any: 'One phrase per line. At least one must appear as whole words.',
   occurrence_count: 'Count non-overlapping whole phrases. Set equal limits for an exact count.',
-  word_count: 'Count words in the full reply. Enter one or both limits.',
+  word_count: 'Count words in the selected text. Enter one or both limits.',
   line_count: 'Count non-empty lines. Enter one or both limits.',
   memory_recall: 'Match a whole phrase or a number. For example, C14 also matches C-fourteen.',
   cross_turn_repetition:
     'Flag this many consecutive words shared with any earlier reply in the same conversation.',
 };
-const singleChecks = ['exact_answer', 'word_count', 'line_count', 'cross_turn_repetition'];
+const speechChecks = [
+  'contains',
+  'excludes',
+  'contains_any',
+  'exact_answer',
+  'word_count',
+  'line_count',
+  'occurrence_count',
+  'memory_recall',
+];
+const singleChecks = ['no_dialogue', 'exact_answer', 'word_count', 'line_count', 'cross_turn_repetition'];
 function checkRows(record) {
   if (!record) return [];
-  return Object.keys(checkLabels).flatMap((kind) => {
+  const options = new Map((record.options ?? []).map((o) => [o.kind + '/' + (o.index ?? 1), o]));
+  const rows = Object.keys(checkLabels).flatMap((kind) => {
     const data = record[kind];
     if (data === undefined) return [];
     if (kind === 'state_after')
@@ -39,8 +53,15 @@ function checkRows(record) {
     if (singleChecks.includes(kind)) return [{ kind, target: data }];
     return data.map((target) => ({ kind, target }));
   });
+  const counts = new Map();
+  return rows.map((row) => {
+    const index = (counts.get(row.kind) ?? 0) + 1;
+    counts.set(row.kind, index);
+    return { ...row, ...options.get(row.kind + '/' + index) };
+  });
 }
 function checkDescription({ kind, target, value }) {
+  if (kind === 'no_dialogue') return 'Silent beat';
   if (kind === 'state_after') return target + ' = ' + JSON.stringify(value);
   if (kind === 'contains_any') return target.join(' or ');
   if (kind === 'cross_turn_repetition') return target + '+ words';
@@ -88,7 +109,7 @@ function checkOverview() {
             : editable()
               ? 'Add a check under any player turn. '
               : 'This contest has no checks. ') +
-          'Checks apply to every entry and model. They appear in personal reports and do not affect jury scores.</p>',
+          'Technical errors affect the check pass rate. Diagnostic warnings are reported separately. Neither changes jury scores. Direct speech combines all quoted lines and dialogue dashes. A reply with no speech markers is checked in full.</p>',
   );
 }
 function sceneTurns(s, index, checks) {
@@ -101,7 +122,7 @@ function sceneTurns(s, index, checks) {
           .map((row) => {
             const { kind } = row;
             const description = checkDescription(row);
-            return `<span class="check-chip"><b>${checkLabels[kind]}</b> ${esc(description.length > 84 ? description.slice(0, 81) + '…' : description)}</span>`;
+            return `<span class="check-chip${row.severity === 'warning' ? ' diagnostic' : ''}"><b>${checkLabels[kind]}${row.scope === 'speech' ? ' · Direct speech' : ''} · ${row.severity === 'warning' ? 'Warning' : 'Error'}</b> ${esc(description.length > 84 ? description.slice(0, 81) + '…' : description)}</span>`;
           })
           .join('');
         const actions =
@@ -130,6 +151,8 @@ function rangeFields(value = {}) {
   return `<div class="check-range">${field('min', 'Minimum')}${field('max', 'Maximum')}</div>`;
 }
 function targetField(kind, target = '', value) {
+  if (kind === 'no_dialogue')
+    return '<span class="check-field">Expected response<span class="hint">Silent beat</span></span>';
   if (kind === 'word_count' || kind === 'line_count') return rangeFields(value);
   if (kind === 'cross_turn_repetition')
     return `<label class="check-field">Consecutive words<input type="number" class="check-target" min="2" max="64" required value="${esc(target || 8)}"></label>`;
@@ -181,7 +204,7 @@ function afterField(
       .join('')}
     </select></label>${valueField(type, value)}</div>`;
 }
-function checkRow({ kind = 'contains', target = '', value } = {}) {
+function checkRow({ kind = 'contains', target = '', value, scope = 'reply', severity = 'error' } = {}) {
   const types = Object.entries(checkLabels)
     .map(([v, t]) => option(v, t, kind))
     .join('');
@@ -189,6 +212,17 @@ function checkRow({ kind = 'contains', target = '', value } = {}) {
     ${targetField(kind, target, value)}${mini('remove-check', 'Remove check', 'trash')}
     ${kind === 'state_after' ? afterField(value, value === undefined ? 'number' : undefined) : ''}
     ${kind === 'occurrence_count' ? rangeFields(value) : ''}
+    <div class="check-options">
+      <label class="check-field">On mismatch<select class="check-severity">
+        ${option('error', 'Technical error', severity)}${option('warning', 'Diagnostic warning', severity)}</select></label>
+      ${
+        speechChecks.includes(kind)
+          ? `<label class="check-field">Check text<select class="check-scope">
+        ${option('reply', 'Full reply', scope)}${option('speech', 'Direct speech', scope)}</select></label>`
+          : ''
+      }
+    </div>
+    ${speechChecks.includes(kind) ? '<small class="check-help speech-help">Check all quoted lines and dialogue dashes together. Unmarked replies use the full text. Unclosed quotes need review.</small>' : ''}
     ${checkHelp[kind] ? `<small class="check-help">${esc(checkHelp[kind])}</small>` : ''}</div>`;
 }
 function turn(text, rows = []) {
@@ -227,7 +261,15 @@ function changeCheck(target) {
           ? [oldTarget]
           : oldTarget
         : '';
-    row.insertAdjacentHTML('afterend', checkRow({ kind, target }));
+    row.insertAdjacentHTML(
+      'afterend',
+      checkRow({
+        kind,
+        target,
+        severity: row.querySelector('.check-severity').value,
+        scope: row.querySelector('.check-scope')?.value,
+      }),
+    );
     row.nextElementSibling.querySelector('.check-kind').focus();
     row.remove();
     return;
@@ -252,6 +294,7 @@ function changeCheck(target) {
 function readChecks(node, id, n) {
   const record = { scenario_id: id, turn: n };
   const phrases = new Set();
+  const counts = new Map();
   const lore = new Set();
   const problem = (message) => {
     throw Error('Turn ' + n + ' · ' + message);
@@ -260,6 +303,22 @@ function readChecks(node, id, n) {
     const kind = row.querySelector('.check-kind').value;
     if (singleChecks.includes(kind) && Object.hasOwn(record, kind))
       problem('Add only one ' + checkLabels[kind] + ' check per turn.');
+    const index = (counts.get(kind) ?? 0) + 1;
+    counts.set(kind, index);
+    const scope = row.querySelector('.check-scope')?.value;
+    const severity = row.querySelector('.check-severity').value;
+    if (scope === 'speech' || severity === 'warning') {
+      (record.options ??= []).push({
+        kind,
+        ...(index > 1 ? { index } : {}),
+        ...(scope === 'speech' ? { scope } : {}),
+        ...(severity === 'warning' ? { severity } : {}),
+      });
+    }
+    if (kind === 'no_dialogue') {
+      record.no_dialogue = true;
+      continue;
+    }
     if (kind === 'word_count' || kind === 'line_count' || kind === 'occurrence_count') {
       const limits = {};
       for (const bound of ['min', 'max']) {
@@ -310,7 +369,7 @@ function readChecks(node, id, n) {
         if (lore.has(target)) problem('Choose only one expectation per lore entry.');
         lore.add(target);
       } else {
-        const phrase = target.normalize('NFC').toLowerCase().trim().replace(/\s+/gu, ' ');
+        const phrase = scope + '/' + target.normalize('NFC').toLowerCase().trim().replace(/\s+/gu, ' ');
         if (phrases.has(phrase)) problem('Use each phrase once. Case and extra spaces are ignored.');
         phrases.add(phrase);
       }

@@ -38,9 +38,13 @@ const advice = {
     'Find the first state mismatch',
     'Start with the first mismatch in each dialogue. Distinguish an action from a mention of that action. Clarify when the model should emit a marker and when the capture should update the variable.',
   ],
+  speech: [
+    'Check the spoken lines',
+    'Read the marked speech together. Check the quotation marks and whether a second spoken line adds words after the answer. A bare answer counts as the whole reply.',
+  ],
   text: [
     'Review the wording',
-    'Read the reply in the journal. If synonyms are acceptable, adjust the literal check. If exact wording matters, give a short example in the preset.',
+    'Check whether the reply uses different wording, adds narration or misses a requested detail. A short example in your entry can help the model follow the requested format.',
   ],
   overflow: [
     'Shorten the fixed prompt',
@@ -64,11 +68,11 @@ const advice = {
   ],
   empty: [
     'Check reply cleanup',
-    'Compare raw and stored replies in the private journal. Make sure filters remove only control markers.',
+    'The stored reply was empty. Ask the organizer whether a filter removed the text before evaluation.',
   ],
   unknown: [
     'Clarify the check',
-    'Verify the entry ID or variable name. Inspect hidden values locally and keep private data out of the report.',
+    'This check could not be evaluated. Ask the organizer to review the evidence for the model, seed and turn shown here.',
   ],
 } as const;
 export type Finding = keyof typeof advice;
@@ -91,6 +95,7 @@ export const checkLabel = {
   contains: 'Required phrase',
   excludes: 'Excluded phrase absent',
   exact_answer: 'Exact answer',
+  no_dialogue: 'No marked dialogue',
   contains_any: 'Contains any',
   occurrence_count: 'Occurrence count',
   word_count: 'Word count',
@@ -122,6 +127,16 @@ export function findings(a: Attempt) {
     if (check.status === 'passed') continue;
     const target = check.target;
     if (check.status === 'unknown') add('unknown', 'Insufficient data · ' + target);
+    else if (check.kind === 'exact_answer' && check.scope === 'speech')
+      add('speech', 'The spoken reply did not match the requested answer');
+    else if (check.kind === 'exact_answer') add('text', 'The full reply did not match the requested answer');
+    else if (check.scope === 'speech' || check.kind === 'no_dialogue')
+      add(
+        'speech',
+        check.kind === 'no_dialogue'
+          ? 'Speech during a silent beat'
+          : 'Direct speech · ' + checkLabel[check.kind] + ' mismatch',
+      );
     else if (check.kind === 'delivered') {
       if (!explained.has(target)) add('missed', 'Missing entry · ' + target);
     } else if (check.kind === 'absent') add('extra', 'Unexpected insertion · ' + target);
